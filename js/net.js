@@ -4,8 +4,8 @@
 const SERVER = 'tahunbaru.chandrartw.workers.dev';
 const NET = {
   on: false, host: false, id: -1, code: '', off: 0, others: new Map(), ws: null, last: '', next: 0, tries: 0, rtt: 1e9, first: false,
-  shirts: [[1, .16, .1], [.15, .5, 1], [1, .7, .1], [.2, .85, .4], [1, .3, .65], [.95, .92, .85], [.2, .85, .9], [1, .42, .1], [.6, .35, 1], [.65, .9, .2], [.55, .3, .18], [.5, .55, .62]],
-  css(i) { return `rgb(${this.shirts[i % 12].map(v => Math.round(255 * Math.pow(v, .6))).join()})`; },
+  shirts: [[1, .16, .1], [.15, .5, 1], [1, .7, .1], [.2, .85, .4], [1, .3, .65], [.95, .92, .85], [.2, .85, .9], [1, .42, .1], [.6, .35, 1], [.65, .9, .2], [.55, .3, .18], [.5, .55, .62], [1, .6, .5], [.1, .3, .75], [.75, .1, .3], [.5, 1, .8], [.85, .75, 1], [.35, .45, .15]],
+  css(i) { return `rgb(${this.shirts[i % this.shirts.length].map(v => Math.round(255 * Math.pow(v, .6))).join()})`; },
   base() { const h = location.hostname, own = /\.workers\.dev$/.test(h) || h === 'localhost' || h === '127.0.0.1'; return own ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : `wss://${SERVER}`; },
   count() { return this.others.size + 1; },
   send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); },
@@ -54,7 +54,7 @@ const NET = {
   add(id, name, p) { this.drop(id); const o = { id, name, lit: null, w: 0, wt: 0, jab: 0, tip: V3(0, 0, 0), lt: V3(0, 0, 0), g: new T.Group(), step: 0 }; o.g.visible = false; scene.add(o.g); this.others.set(id, o); this.dress(o); this.label(o); if (p) this.pose(o, p); },
   drop(id) { const o = this.others.get(id); if (!o) return; this.others.delete(id); scene.remove(o.g); if (o.tag) { o.tag.material.map.dispose(); o.tag.material.dispose(); } },
   dress(o) { // sosok memakai baju khas lokasi, warnanya per pemain
-    if (o.loc === st.loc) return; o.loc = st.loc; const G = AVA[st.loc] || (AVA[st.loc] = peopleGeos(st.loc, true)), c = this.shirts[o.id % 12], mk = g => { const m = new T.InstancedMesh(g, M.ava, 1); m.setMatrixAt(0, new T.Matrix4()); m.setColorAt(0, new T.Color(c[0] * 1.5, c[1] * 1.5, c[2] * 1.5)); m.frustumCulled = false; return m; };
+    if (o.loc === st.loc) return; o.loc = st.loc; const G = AVA[st.loc] || (AVA[st.loc] = peopleGeos(st.loc, true)), c = this.shirts[o.id % this.shirts.length], mk = g => { const m = new T.InstancedMesh(g, M.ava, 1); m.setMatrixAt(0, new T.Matrix4()); m.setColorAt(0, new T.Color(c[0] * 1.5, c[1] * 1.5, c[2] * 1.5)); m.frustumCulled = false; return m; };
     if (o.body) o.g.remove(o.body, o.arm); o.body = mk(G[0]); o.arm = mk(G[1]); o.arm.position.set(.22, 1.36, 0); o.g.add(o.body, o.arm);
   },
   label(o) {
@@ -73,8 +73,8 @@ const NET = {
       const L = o.lit, D = L.it.hold, f = Math.min(1, L.t * 2.5 + .05, Math.max(0, (D - L.t) * 1.5)), F = o.dir || (o.dir = V3(0, 0, 0)); F.set(-Math.sin(o.yaw) * Math.cos(o.pitch), Math.sin(o.pitch), -Math.cos(o.yaw) * Math.cos(o.pitch)); burn(dt, L, o.tip, o.lt, F, 2.2, f); o.lt.copy(o.tip);
       if (lights++ < 2 && L.it.id !== 'tembak') fw.flash(o.tip.x, o.tip.y, o.tip.z, L.it.id === 'suar' ? L.c : GOLD, .4 * f * rnd(.8, 1.1), 1.1, 6, o); if (L.t >= D) o.lit = null;
     }
-    // kirim posisi sendiri hanya bila berubah, paling sering 10 kali per detik
-    this.next -= dt; if (this.next < 0 && st.phase === 'play') { this.next = .1; const p = [+CAM.position.x.toFixed(2), +CAM.position.z.toFixed(2), +yaw.toFixed(2), +pitch.toFixed(2), st.item, st.hold && st.lit ? 1 : 0], s = p.join(); if (s !== this.last) { this.last = s; this.send({ t: 'p', p }); } }
+    // kirim posisi sendiri hanya bila berubah, paling sering sekitar 7 kali per detik
+    this.next -= dt; if (this.next < 0 && st.phase === 'play') { this.next = .15; const p = [+CAM.position.x.toFixed(2), +CAM.position.z.toFixed(2), +yaw.toFixed(2), +pitch.toFixed(2), st.item, st.hold && st.lit ? 1 : 0], s = p.join(); if (s !== this.last) { this.last = s; this.send({ t: 'p', p }); } }
   },
 
   // ---------- Tampilan ----------

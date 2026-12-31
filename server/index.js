@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 
 const CODE = /^[A-HJ-NP-Z2-9]{5}$/, LOCS = ['dubai', 'monas', 'london'];
 const ITEMS = ['roket', 'krisan', 'willow', 'hati', 'strobo', 'cake', 'mancur', 'gasing', 'petasan', 'kawat', 'tembak', 'suar'];
-const MAX = 12, SIM = 62e3, DAY = 86400e3, EXPIRE = 10 * 60e3, DECAY = 1.15;
+const MAX = 18, SIM = 62e3, DAY = 86400e3, EXPIRE = 10 * 60e3, DECAY = 1.15;
 
 const num = (v, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, Math.round(v * 1000) / 1000)) : 0;
 const cleanName = s => String(s || '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 14) || 'Tamu';
