@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Malam Tahun Baru</title>
+<meta name="claude:search" content="Game kembang api tahun baru sudut pandang orang pertama. Pemain memilih lokasi Burj Khalifa, Monas atau London Eye, lalu menyalakan dua belas jenis kembang api, dari roket dan mortir sampai kembang api kawat di tangan, sambil menunggu hitung mundur tengah malam. Pemandangan malam 3D, bisa dimainkan di HP. First-person New Year fireworks simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07131c">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#fff8ec;--red:#e22b26;--night:#07131c;--panel:rgba(7,19,28,.72);--line:rgba(255,248,236,.18);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:dark;background:var(--night);color:var(--ink);font:500 16px/1.4 Figtree,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+h1,h2,.big{font-family:"Dela Gothic One",Impact,"Arial Black",sans-serif;font-weight:400;line-height:1.05;margin:0}
+[hidden]{display:none!important}
+#fade{position:absolute;inset:0;background:var(--night);transition:opacity .45s;pointer-events:none}
+.shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(7,19,28,.55),transparent 30%,transparent 50%,rgba(7,19,28,.88))}
+
+/* menu */
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:calc(20px + var(--st)) calc(20px + var(--sr)) calc(18px + var(--sb)) calc(20px + var(--sl))}
+#menu>*{position:relative;width:100%;max-width:760px;margin-inline:auto}
+#menu>.shade{position:absolute;max-width:none}
+#menu h1{font-size:clamp(34px,9vw,52px);max-width:9em}
+#menu header p{margin:8px 0 0;max-width:34ch}
+#locs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+#locs button{background:var(--panel);border-radius:14px;padding:10px 8px 12px;text-align:center;border:2px solid var(--line);line-height:1.2;transition:transform .15s}
+#locs button svg{display:block;width:100%;height:clamp(56px,12vh,104px);margin-bottom:8px}
+#locs button b{display:block;font-size:15px}
+#locs button span{font-size:13px;opacity:.8}
+#locs button[aria-pressed=true]{background:var(--ink);color:var(--night);border-color:var(--ink);transform:translateY(-4px)}
+.row{display:flex;gap:10px}
+.cta{background:var(--red);border-radius:14px;min-height:56px;flex:1;font-weight:700;font-size:18px;padding:0 18px}
+.cta:active{background:#b71d19}
+.alt{background:var(--panel);border:2px solid var(--line);border-radius:14px;min-height:52px;padding:0 16px;font-weight:700}
+
+/* hud */
+#hud{position:absolute;inset:0;pointer-events:none}
+#hud button,#stick{pointer-events:auto}
+#hud .top{position:absolute;top:calc(12px + var(--st));left:calc(14px + var(--sl));right:calc(14px + var(--sr));display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#clock{font-size:clamp(24px,6.6vw,34px);font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.meter{width:148px;margin-top:8px;font-size:13px;text-shadow:0 1px 4px #000}
+.meter i{display:block;height:7px;border-radius:4px;background:rgba(255,248,236,.22);overflow:hidden;margin-top:4px}
+.meter i::after{content:"";display:block;height:100%;width:100%;background:var(--red);transform-origin:0 0;transform:scaleX(var(--v,0))}
+#skip{margin-top:10px;background:var(--panel);border-radius:10px;padding:0 12px;min-height:44px;font-size:14px;font-weight:700}
+.ic{display:flex;gap:8px}
+.ic button{width:44px;height:44px;border-radius:12px;background:var(--panel);display:grid;place-items:center}
+.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#dock{position:absolute;left:calc(10px + var(--sl));right:calc(10px + var(--sr));bottom:calc(10px + var(--sb));display:grid;grid-template-areas:"stick say fire" "tray tray tray";grid-template-columns:104px minmax(0,1fr) 104px;gap:10px;align-items:end}
+#stick{grid-area:stick;width:104px;height:104px;border-radius:50%;border:2px solid var(--line);background:rgba(7,19,28,.35);position:relative;touch-action:none}
+#stick i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:rgba(255,248,236,.55)}
+#fire{grid-area:fire;width:104px;height:104px;border-radius:50%;background:var(--red);font-weight:700;font-size:16px;line-height:1.1;box-shadow:inset 0 -6px 0 rgba(0,0,0,.22),0 0 0 4px rgba(255,248,236,.28);touch-action:none;position:relative}
+#fire.on{background:#a81915;transform:scale(.95)}
+#fire.lit{box-shadow:inset 0 -6px 0 rgba(0,0,0,.22),0 0 0 4px #fff8ec}
+#say{grid-area:say;text-align:center;font-size:14px;text-shadow:0 1px 6px #000,0 0 2px #000;line-height:1.25;padding-bottom:4px}
+#say b{display:block;font-size:17px}
+#tray{grid-area:tray;background:var(--panel);border-radius:18px;padding:8px;justify-self:center;width:min(100%,460px)}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px}
+#tabs button{min-height:36px;border-radius:10px;font-size:14px;font-weight:700;opacity:.75}
+#tabs button[aria-pressed=true]{background:rgba(255,248,236,.16);opacity:1}
+#items{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#items button{border-radius:12px;padding:5px 0 5px;font-size:13px;line-height:1.1;border:2px solid transparent;min-height:62px}
+#items button svg{display:block;width:34px;height:34px;margin:0 auto 3px}
+#items button[aria-pressed=true]{background:var(--ink);color:var(--night)}
+#items button[aria-pressed=true] svg [stroke]{stroke:var(--red)}#items button[aria-pressed=true] svg [fill^=rgb]{fill:var(--red)}
+#items.few{grid-template-columns:repeat(3,minmax(0,1fr))}
+#count{position:absolute;left:0;right:0;top:20%;text-align:center;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.55)}
+#count .big{font-size:min(38vw,34vh)}
+#count.year .big{font-size:min(9.5vw,56px);padding:0 16px}
+@media(orientation:landscape) and (max-height:560px){
+ #dock{grid-template-areas:"stick tray fire";grid-template-columns:104px minmax(0,1fr) 104px}
+ #say{display:none}#tray{width:min(100%,430px);padding:6px}
+ #tabs button{min-height:30px}#items button{min-height:54px}#items button svg{width:28px;height:28px}
+ #menu h1{font-size:30px;max-width:none}#menu header p{display:none}#locs button svg{height:64px}
+}
+@media(hover:hover) and (pointer:fine){#stick{visibility:hidden}}
+#hud.clean .top>*:not(.ic),#hud.clean #dock,#hud.clean .ic button:not(#eye){visibility:hidden}
+#hud.clean #eye{opacity:.35}
+
+.sheet{position:absolute;inset:0;background:rgba(3,9,14,.66);display:grid;place-items:center;padding:16px}
+.sheet>div{background:#0d202c;border-radius:20px;padding:22px;width:min(100%,420px);max-height:100%;overflow:auto;touch-action:pan-y}
+.sheet h2{font-size:26px;margin-bottom:12px}
+.sheet label,.sheet .lb{display:block;font-weight:700;margin:16px 0 6px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px}
+.seg button{min-height:44px;border-radius:10px;background:rgba(255,248,236,.1);font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--night);font-weight:700}
+.sheet p{margin:6px 0 0;font-size:14px;opacity:.85}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
+.sheet .row{margin-top:20px;flex-wrap:wrap}.sheet .row>*{flex:1 1 140px}
+#msg{position:absolute;left:20px;right:20px;top:42%;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Pemandangan malam tahun baru"></canvas>
+<div id="fade"></div>
+
+<main id="menu">
+ <div class="shade"></div>
+ <header><h1>Malam Tahun Baru</h1><p>Pilih tempatmu, nyalakan kembang api, dan ramaikan suasana sebelum jam dua belas.</p></header>
+ <section>
+  <div id="locs"></div>
+  <div class="row"><button class="cta" id="go">Mulai</button><button class="alt" id="mset">Pengaturan</button></div>
+ </section>
+</main>
+
+<div id="hud" hidden>
+ <div class="top">
+  <div><div class="big" id="clock">23:58:00</div><div class="meter" id="meter">Kemeriahan<i></i></div><button id="skip">Ke 10 detik terakhir</button></div>
+  <div class="ic">
+   <button id="snd" aria-label="Suara"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="sndw" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg></button>
+   <button id="eye" aria-label="Sembunyikan tombol"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+   <button id="gear" aria-label="Pengaturan"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+  </div>
+ </div>
+ <div id="count" hidden><div class="big"></div></div>
+ <div id="dock">
+  <div id="stick" aria-label="Jalan"><i></i></div>
+  <div id="say"></div>
+  <button id="fire">Nyalakan</button>
+  <div id="tray"><div id="tabs"></div><div id="items"></div></div>
+ </div>
+</div>
+
+<div class="sheet" id="set" hidden><div>
+ <h2>Pengaturan</h2>
+ <div class="lb">Kualitas grafis</div><div class="seg" id="qual"></div><p id="qinfo"></p>
+ <label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step=".05" value=".8">
+ <label for="sens">Kecepatan melihat</label><input type="range" id="sens" min=".4" max="2" step=".1" value="1">
+ <p id="keys">Geser layar untuk melihat sekeliling. Di komputer: klik untuk mengunci mouse, WASD berjalan, spasi menyalakan, Q dan E ganti kembang api.</p>
+ <div class="row"><button class="cta" id="setok">Kembali</button><button class="alt" id="toMenu">Ganti lokasi</button></div>
+</div></div>
+
+<div class="sheet" id="end" hidden><div>
+ <h2 id="endt"></h2><p id="endp" style="font-size:16px"></p>
+ <div class="row"><button class="cta" id="cont">Lanjut main</button><button class="alt" id="again">Ulangi hitung mundur</button><button class="alt" id="move">Pindah lokasi</button></div>
+</div></div>
+<div id="msg">Menyiapkan kota…</div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/geometry.js"></script>
+<script src="js/places.js"></script>
+<script src="js/fireworks.js"></script>
+<script src="js/hand.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
