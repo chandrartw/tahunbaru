@@ -3,7 +3,7 @@
 // Alamat server bila game dibuka dari tempat lain (misalnya GitHub Pages). Ganti kalau nama Worker-mu berbeda.
 const SERVER = 'tahunbaru.chandrartw.workers.dev';
 const NET = {
-  on: false, host: false, id: -1, code: '', off: 0, others: new Map(), ws: null, last: '', next: 0, tries: 0, rtt: 1e9, first: false,
+  on: false, host: false, adm: false, id: -1, code: '', off: 0, others: new Map(), ws: null, last: '', next: 0, tries: 0, rtt: 1e9, first: false,
   shirts: [[1, .16, .1], [.15, .5, 1], [1, .7, .1], [.2, .85, .4], [1, .3, .65], [.95, .92, .85], [.2, .85, .9], [1, .42, .1], [.6, .35, 1], [.65, .9, .2], [.55, .3, .18], [.5, .55, .62], [1, .6, .5], [.1, .3, .75], [.75, .1, .3], [.5, 1, .8], [.85, .75, 1], [.35, .45, .15]],
   css(i) { return `rgb(${this.shirts[i % this.shirts.length].map(v => Math.round(255 * Math.pow(v, .6))).join()})`; },
   base() { const h = location.hostname, own = /\.workers\.dev$/.test(h) || h === 'localhost' || h === '127.0.0.1'; return own ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : `wss://${SERVER}`; },
@@ -26,11 +26,11 @@ const NET = {
   },
   newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(5)); return Array.from(b, v => A[v % 32]).join(''); },
   close() { clearTimeout(this.rt); const w = this.ws; this.ws = null; if (w) w.close(); },
-  leave() { this.close(); this.on = this.host = false; this.wipe(); this.tries = 0; $('pill').hidden = true; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } this.paint(); },
+  leave() { this.close(); this.on = this.host = this.adm = false; this.wipe(); this.tries = 0; $('pill').hidden = true; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } this.paint(); },
   wipe() { for (const id of [...this.others.keys()]) this.drop(id); },
   got(m) {
     if (m.t === 'hai') {
-      const re = this.on; this.id = m.id; this.wipe(); m.players.forEach(p => this.add(p.id, p.name, p.p)); this.on = true; this.first = !re; this.tries = 0; this.rtt = 1e9; this.last = ''; this.err(''); for (let i = 0; i < 4; i++) setTimeout(() => this.send({ t: 'ping', c: Date.now() }), i * 400);
+      const re = this.on; this.id = m.id; this.adm = !!m.adm; this.wipe(); m.players.forEach(p => this.add(p.id, p.name, p.p)); this.on = true; this.first = !re; this.tries = 0; this.rtt = 1e9; this.last = ''; this.err(''); for (let i = 0; i < 4; i++) setTimeout(() => this.send({ t: 'ping', c: Date.now() }), i * 400);
       try { history.replaceState(null, '', '#' + this.code); } catch (e) { }
     } else if (m.t === 'pong') { const n = Date.now(), r = n - m.c; if (r >= 0 && r < this.rtt) { this.rtt = r; this.off = m.s + r / 2 - n; } }
     else if (m.t === 'state') {

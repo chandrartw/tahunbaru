@@ -28,7 +28,7 @@ GitHub Pages juga bisa dipakai untuk halamannya, tetapi mode bareng tetap butuh 
 
 ## Main bareng
 
-Tekan **Main bareng**, buat ruang, lalu kirim kode atau linknya. Satu ruang memuat 18 orang. Tuan rumah (pemain pertama) bisa memindahkan lokasi dan memutar simulasi untuk semua orang. Ruang kosong dihapus setelah 10 menit.
+Tekan **Main bareng**, buat ruang, lalu kirim kode atau linknya. Satu ruang memuat 18 orang. Tuan rumah (pemain pertama) bisa memindahkan lokasi. Tombol simulasi pukul 00.00 di dalam ruang hanya muncul untuk nickname yang diatur di `ADMIN` (`server/index.js`). Ruang kosong dihapus setelah 10 menit.
 
 ## Kontrol
 

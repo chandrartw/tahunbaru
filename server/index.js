@@ -5,6 +5,7 @@ const CODE = /^[A-HJ-NP-Z2-9]{5}$/, LOCS = ['dubai', 'monas', 'london'];
 const ITEMS = ['roket', 'krisan', 'willow', 'hati', 'strobo', 'cake', 'mancur', 'gasing', 'petasan', 'kawat', 'tembak', 'suar'];
 const MAX = 18, SIM = 62e3, DAY = 86400e3, EXPIRE = 10 * 60e3, DECAY = 1.15;
 
+const ADMIN = 'adminganteng'; // nickname yang boleh memutar simulasi pukul 00.00 untuk seluruh ruang
 const num = (v, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, Math.round(v * 1000) / 1000)) : 0;
 const cleanName = s => String(s || '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 14) || 'Tamu';
 
@@ -43,9 +44,9 @@ export class Room extends DurableObject {
     if (!this.room) { if (q.get('baru') !== '1') return refuse(4004, 'tidak ada'); this.room = { loc: LOCS.includes(q.get('loc')) ? q.get('loc') : 'monas' }; this.fresh(); }
     else if (q.get('baru') === '1') return refuse(4009, 'kode terpakai');
     const used = new Set(L.map(p => p.a.id)); let id = 0; while (used.has(id)) id++;
-    this.ctx.acceptWebSocket(ws); const a = { id, name: cleanName(q.get('nama')), join: Date.now() }; ws.serializeAttachment(a);
+    this.ctx.acceptWebSocket(ws); const a = { id, name: cleanName(q.get('nama')), join: Date.now() }; a.adm = a.name.toLowerCase() === ADMIN; ws.serializeAttachment(a);
     await this.ctx.storage.deleteAlarm(); await this.save();
-    ws.send(JSON.stringify({ t: 'hai', id, players: L.map(p => ({ id: p.a.id, name: p.a.name, p: p.a.p })) })); ws.send(JSON.stringify(this.state()));
+    ws.send(JSON.stringify({ t: 'hai', id, adm: a.adm, players: L.map(p => ({ id: p.a.id, name: p.a.name, p: p.a.p })) })); ws.send(JSON.stringify(this.state()));
     this.send({ t: 'masuk', id, name: a.name }, ws);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -64,8 +65,9 @@ export class Room extends DurableObject {
       if (n - r.f < 200) return; r.f = n; const h = this.hype(num(m.pts, 0, 14)); if (n - this.saved > 10e3) this.save();
       this.send({ t: 'f', id: a.id, it: m.it, s: num(m.s, 1, 2e9) | 0, p: (Array.isArray(m.p) ? m.p : []).slice(0, 4).map((v, i) => num(v, i > 1 ? -1e4 : -10, i > 1 ? 1e4 : 10)), h });
     } else if (m.t === 'padam') this.send({ t: 'padam', id: a.id }, ws);
+    else if (m.t === 'cepat') { const w = (n + 7 * 3600e3) % DAY; if (!a.adm || this.sim() || w < SIM || w > DAY - 75e3) return; this.room.sim = n + 10.5e3; await this.save(); this.send(this.state()); }
     else if (host()) {
-      if (m.t === 'cepat') { const w = (n + 7 * 3600e3) % DAY; if (this.sim() || w < SIM || w > DAY - 75e3) return; this.room.sim = n + 10.5e3; } else if (m.t === 'lokasi' && LOCS.includes(m.loc)) { this.fresh(); this.room.loc = m.loc; } else return;
+      if (m.t === 'lokasi' && LOCS.includes(m.loc)) { this.fresh(); this.room.loc = m.loc; } else return;
       await this.save(); this.send(this.state());
     }
   }
