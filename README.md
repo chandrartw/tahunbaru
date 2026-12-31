@@ -42,7 +42,7 @@ Main bareng berhenti sebelum kuota harian gratis Cloudflare habis. Atur di `wran
 | Berjalan | tuas kiri | WASD |
 | Menyalakan | tombol merah | spasi, atau klik saat mouse terkunci |
 | Mengayun (kawat, suar) | tahan tombol merah | tahan spasi |
-| Ganti kembang api | ketuk ikon | Q, E, 1–6, roda mouse |
+| Ganti kembang api | ketuk ikon | Tab dan Shift+Tab, Q dan E, 1–6, roda mouse |
 
 ## Kualitas grafis
 

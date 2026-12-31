@@ -89,7 +89,8 @@ input::placeholder{color:rgba(255,248,236,.55)}#code{text-transform:uppercase;fo
  #tabs button{min-height:30px}#items button{min-height:54px}#items button svg{width:28px;height:28px}
  #menu h1{font-size:30px;max-width:none}#menu header p{display:none}#locs button svg{height:64px}
 }
-@media(hover:hover) and (pointer:fine){#stick{visibility:hidden}}
+#kbd{display:none;margin:6px 0 0;text-align:center;font-size:13px}#kbd b{border:1px solid var(--line);border-radius:5px;padding:0 6px;margin:0 3px 0 8px}
+@media(hover:hover) and (pointer:fine){#stick{visibility:hidden}#kbd{display:block}}
 #hud.clean .top>*:not(.ic),#hud.clean #dock,#hud.clean .ic button:not(#eye){visibility:hidden}
 #hud.clean #eye{opacity:.35}
 
@@ -135,7 +136,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
   <div id="stick" aria-label="Jalan"><i></i></div>
   <div id="say"></div>
   <button id="fire">Nyalakan</button>
-  <div id="tray"><div id="tabs"></div><div id="items"></div></div>
+  <div id="tray"><div id="tabs"></div><div id="items"></div><p id="kbd"><b>Tab</b> ganti kembang api <b>Spasi</b> nyalakan</p></div>
  </div>
 </div>
 
@@ -144,7 +145,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
  <div class="lb">Kualitas grafis</div><div class="seg" id="qual"></div><p id="qinfo"></p>
  <label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step=".05" value=".8">
  <label for="sens">Kecepatan melihat</label><input type="range" id="sens" min=".4" max="2" step=".1" value="1">
- <p id="keys">Geser layar untuk melihat sekeliling. Di komputer: klik untuk mengunci mouse, WASD berjalan, spasi menyalakan, Q dan E ganti kembang api.</p>
+ <p id="keys">Geser layar untuk melihat sekeliling. Di komputer: klik untuk mengunci mouse, WASD berjalan, spasi menyalakan, Tab ganti kembang api (Shift+Tab mundur).</p>
  <div class="row"><button class="cta" id="setok">Kembali</button><button class="alt" id="toMenu">Ganti lokasi</button></div>
 </div></div>
 
