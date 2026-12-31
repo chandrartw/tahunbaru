@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Malam Tahun Baru</title>
-<meta name="claude:search" content="Game kembang api tahun baru sudut pandang orang pertama. Pemain memilih lokasi Burj Khalifa, Monas atau London Eye, lalu menyalakan dua belas jenis kembang api, dari roket dan mortir sampai kembang api kawat di tangan, sambil menunggu hitung mundur tengah malam. Bisa main sendiri atau bareng teman lewat kode ruang. Pemandangan malam 3D, bisa dimainkan di HP. First-person New Year fireworks simulator.">
+<meta name="claude:search" content="Game kembang api tahun baru sudut pandang orang pertama. Pemain memilih lokasi Burj Khalifa, Monas atau London Eye, lalu menyalakan dua belas jenis kembang api, dari roket dan mortir sampai kembang api kawat di tangan, ke arah mana saja termasuk ke bawah. Jamnya mengikuti WIB, dan tepat pukul 00.00 tiap ikon menembakkan formasi kembang apinya sendiri, dengan simulasi yang bisa ditonton kapan saja. Bisa main sendiri atau bareng teman lewat kode ruang. Pemandangan malam 3D, bisa dimainkan di HP. First-person New Year fireworks simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07131c">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@500;700&display=swap" rel="stylesheet">
@@ -49,7 +49,12 @@ input::placeholder{color:rgba(255,248,236,.55)}#code{text-transform:uppercase;fo
 #hud{position:absolute;inset:0;pointer-events:none}
 #hud button,#stick{pointer-events:auto}
 #hud .top{position:absolute;top:calc(12px + var(--st));left:calc(14px + var(--sl));right:calc(14px + var(--sr));display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-#clock{font-size:clamp(24px,6.6vw,34px);font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+#eta{font-size:13px;margin-top:2px;max-width:210px;text-shadow:0 1px 4px #000}
+#zone{font-size:14px}
+#aim{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;border:1.5px solid rgba(255,248,236,.55);box-shadow:0 0 3px rgba(0,0,0,.5);pointer-events:none}
+#aim::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--ink)}
+#aim.off,#hud.clean #aim{display:none}
+.top .big{font-size:clamp(24px,6.6vw,34px);font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .meter{width:148px;margin-top:8px;font-size:13px;text-shadow:0 1px 4px #000}
 .meter i{display:block;height:7px;border-radius:4px;background:rgba(255,248,236,.22);overflow:hidden;margin-top:4px}
 .meter i::after{content:"";display:block;height:100%;width:100%;background:var(--red);transform-origin:0 0;transform:scaleX(var(--v,0))}
@@ -107,7 +112,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
 
 <main id="menu">
  <div class="shade"></div>
- <header><h1>Malam Tahun Baru</h1><p>Pilih tempatmu, nyalakan kembang api, dan ramaikan suasana sebelum jam dua belas.</p></header>
+ <header><h1>Malam Tahun Baru</h1><p>Pilih tempatmu, nyalakan kembang api, dan ramaikan suasana sebelum jam dua belas.</p><p id="wib"></p></header>
  <section>
   <div id="locs"></div>
   <div class="row"><button class="cta" id="go">Main sendiri</button><button class="cta two" id="mp">Main bareng</button><button class="alt sq" id="mset" aria-label="Pengaturan"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
@@ -116,13 +121,14 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
 
 <div id="hud" hidden>
  <div class="top">
-  <div><div class="big" id="clock">23:58:00</div><div class="meter" id="meter">Kemeriahan<i></i></div><button id="skip">Ke 10 detik terakhir</button><button id="pill" hidden></button></div>
+  <div><div class="big"><span id="clock">00.00.00</span> <small id="zone">WIB</small></div><div id="eta"></div><div class="meter" id="meter">Kemeriahan<i></i></div><button id="skip">Lihat simulasinya</button><button id="pill" hidden></button></div>
   <div class="ic">
    <button id="snd" aria-label="Suara"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="sndw" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg></button>
    <button id="eye" aria-label="Sembunyikan tombol"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
    <button id="gear" aria-label="Pengaturan"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
   </div>
  </div>
+ <div id="aim" aria-hidden="true"></div>
  <div id="toast" role="status"></div>
  <div id="count" hidden><div class="big"></div></div>
  <div id="dock">
@@ -144,12 +150,12 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
 
 <div class="sheet" id="end" hidden><div>
  <h2 id="endt"></h2><p id="endp" style="font-size:16px"></p>
- <div class="row"><button class="cta" id="cont">Lanjut main</button><button class="alt" id="again">Ulangi hitung mundur</button><button class="alt" id="move">Pindah lokasi</button></div>
+ <div class="row"><button class="cta" id="cont">Lanjut main</button><button class="alt" id="again">Lihat simulasinya</button><button class="alt" id="move">Pindah lokasi</button></div>
 </div></div>
 <div class="sheet" id="room" hidden><div>
  <div id="lobby">
   <h2>Main bareng</h2>
-  <p>Sampai 12 orang dalam satu ruang. Hitung mundur dan kembang apinya sama untuk semua.</p>
+  <p>Sampai 12 orang dalam satu ruang. Jam WIB, formasi tengah malam, dan kembang apinya sama untuk semua.</p>
   <label for="nick">Namamu</label><input type="text" id="nick" maxlength="14" autocomplete="nickname" placeholder="Tamu">
   <button class="cta" id="mk">Buat ruang di <span id="mkloc"></span></button>
   <label for="code">Punya kode dari teman?</label>
@@ -173,6 +179,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
 <script src="js/geometry.js"></script>
 <script src="js/places.js"></script>
 <script src="js/fireworks.js"></script>
+<script src="js/show.js"></script>
 <script src="js/hand.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/net.js"></script>

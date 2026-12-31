@@ -1,6 +1,16 @@
 # Malam Tahun Baru
 
-Game web kembang api tahun baru dengan sudut pandang orang pertama. Pilih Burj Khalifa, Monas, atau London Eye, naikkan kemeriahan, lalu tunggu hitung mundur.
+Game web kembang api tahun baru dengan sudut pandang orang pertama. Pilih Burj Khalifa, Monas, atau London Eye, bidik ke mana saja, lalu tunggu formasi tengah malam.
+
+## Jam WIB dan formasi
+
+Jam di dalam game adalah jam WIB sungguhan. Setiap pukul 00.00 WIB, ikon di lokasi itu menembakkan formasinya sendiri selama satu menit. Tombol **Lihat simulasinya** memutar hitung mundur 10 detik dan formasinya kapan saja, lalu jam kembali ke WIB.
+
+- **Burj Khalifa:** titik tembak bertingkat di kedua sisi menara, spiral, air terjun, mahkota di puncak, tongkang di danau, laser, dan air mancur.
+- **London Eye:** dua belas dentang Big Ben, tembakan radial dari lingkar luar dan poros roda, serta tongkang di Thames.
+- **Monas:** 24 titik mengelilingi tugu, mahkota dari lidah api, merah putih, video mapping, dan air mancur. Susunan ini adaptasi, karena tata letak tembakan aslinya tidak terdokumentasi.
+
+Koreografinya ada di `js/show.js`.
 
 ## Memasang (game + multiplayer)
 
@@ -18,7 +28,7 @@ GitHub Pages juga bisa dipakai untuk halamannya, tetapi mode bareng tetap butuh 
 
 ## Main bareng
 
-Tekan **Main bareng**, buat ruang, lalu kirim kode atau linknya. Satu ruang memuat 12 orang. Tuan rumah (pemain pertama) bisa memindahkan lokasi, melompat ke 10 detik terakhir, dan mengulang hitung mundur. Ruang kosong dihapus setelah 10 menit.
+Tekan **Main bareng**, buat ruang, lalu kirim kode atau linknya. Satu ruang memuat 12 orang. Tuan rumah (pemain pertama) bisa memindahkan lokasi, dan memutar simulasi untuk semua orang. Ruang kosong dihapus setelah 10 menit.
 
 ## Kontrol
 
@@ -40,6 +50,7 @@ Empat tingkat: Rendah, Sedang, Tinggi, Ultra. Mode Otomatis menebak dari GPU, la
 - `js/geometry.js`: pembuat bentuk 3D
 - `js/places.js`: tiga lokasi, penonton, air, langit
 - `js/fireworks.js`: partikel GPU, jenis ledakan, daftar kembang api (`ITEMS`)
+- `js/show.js`: jam WIB, formasi tiap ikon, drone
 - `js/hand.js`: tangan dan benda yang dipegang
 - `js/audio.js`: suara sintetis
 - `js/main.js`: kontrol, waktu, aksi, pertunjukan tengah malam

@@ -31,7 +31,7 @@ class Hand {
   hold(k) { this.want = k; }
   update(dt, look, active, holding, cam, aspect) {
     if (this.want !== this.cur && this.low > .95) { for (const q in this.props) this.props[q].o.visible = q === this.want; this.cur = this.want; if (this.cur) this.tip.position.set(...this.props[this.cur].tip); }
-    const tgt = this.want !== this.cur || !this.cur ? 1 : 0; this.low += clamp(tgt - this.low, -dt * 5, dt * 6); this.jab = Math.max(0, this.jab - dt * 2.4);
+    const tgt = this.want !== this.cur || !this.cur || this.hide ? 1 : 0; this.low += clamp(tgt - this.low, -dt * 5, dt * 6); this.jab = Math.max(0, this.jab - dt * 2.4);
     const S = this.sway, k = 1 - Math.exp(-dt * 9); S.x += (clamp(look.dx * .9, -.09, .09) - S.x) * k; S.y += (clamp(look.dy * .9, -.07, .07) - S.y) * k;
     this.wave += ((holding ? 1 : 0) - this.wave) * (1 - Math.exp(-dt * 7)); this.wt += dt * this.wave;
     const w = this.wave, t = this.wt * 7.5, n = Math.min(1, aspect / .95), e = this.low * this.low * (3 - 2 * this.low), j = Math.sin(this.jab * Math.PI), br = U.uT.value;

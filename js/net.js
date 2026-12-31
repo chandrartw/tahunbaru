@@ -3,12 +3,11 @@
 // Alamat server bila game dibuka dari tempat lain (misalnya GitHub Pages). Ganti kalau nama Worker-mu berbeda.
 const SERVER = 'tahunbaru.chandrartw.workers.dev';
 const NET = {
-  on: false, host: false, id: -1, code: '', mid: 0, off: 0, others: new Map(), ws: null, last: '', next: 0, tries: 0, rtt: 1e9, first: false,
+  on: false, host: false, id: -1, code: '', off: 0, others: new Map(), ws: null, last: '', next: 0, tries: 0, rtt: 1e9, first: false,
   shirts: [[1, .16, .1], [.15, .5, 1], [1, .7, .1], [.2, .85, .4], [1, .3, .65], [.95, .92, .85], [.2, .85, .9], [1, .42, .1], [.6, .35, 1], [.65, .9, .2], [.55, .3, .18], [.5, .55, .62]],
   css(i) { return `rgb(${this.shirts[i % 12].map(v => Math.round(255 * Math.pow(v, .6))).join()})`; },
   base() { const h = location.hostname, own = /\.workers\.dev$/.test(h) || h === 'localhost' || h === '127.0.0.1'; return own ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : `wss://${SERVER}`; },
   count() { return this.others.size + 1; },
-  clock() { return (Date.now() + this.off - this.mid) / 1000; },
   send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); },
   fire(it, s, me, pts) { this.send({ t: 'f', it, s, p: [me.x, me.z, me.yaw, me.pitch], pts }); },
 
@@ -35,8 +34,8 @@ const NET = {
       try { history.replaceState(null, '', '#' + this.code); } catch (e) { }
     } else if (m.t === 'pong') { const n = Date.now(), r = n - m.c; if (r >= 0 && r < this.rtt) { this.rtt = r; this.off = m.s + r / 2 - n; } }
     else if (m.t === 'state') {
-      if (this.rtt === 1e9) this.off = m.now - Date.now(); const was = this.host, moved = m.loc !== st.loc, round = m.mid !== this.mid && !(m.mid < this.mid && m.mid - m.now < 12e3); this.host = m.host === this.id; this.hostId = m.host; this.mid = m.mid;
-      if (this.first || moved || round) { const f = this.first; this.first = false; $('end').hidden = true; if (f) { $('room').hidden = !(this.make && f); play(true); this.spawn(); } else this.round(); if (moved) travel(m.loc); }
+      if (this.rtt === 1e9) this.off = m.now - Date.now(); const was = this.host, moved = m.loc !== st.loc; this.host = m.host === this.id; this.hostId = m.host; if (m.sim && m.sim !== st.sim) $('end').hidden = true; st.sim = m.sim;
+      if (this.first || moved) { const f = this.first; this.first = false; $('end').hidden = true; if (f) { $('room').hidden = !this.make; play(true); this.spawn(); } if (moved) travel(m.loc); }
       st.hype = m.hype; if (this.host && !was && !this.make) this.toast('Sekarang kamu tuan rumah'); this.paint();
     } else if (m.t === 'masuk') { this.add(m.id, m.name); this.last = ''; this.toast(`${m.name} bergabung`); this.paint(); }
     else if (m.t === 'keluar') { const o = this.others.get(m.id); if (o) this.toast(`${o.name} keluar`); this.drop(m.id); this.paint(); }
@@ -47,8 +46,7 @@ const NET = {
       const me = { x: m.p[0], z: m.p[1], yaw: m.p[2], pitch: m.p[3] }; if (it.g < 2) o.jab = 1; ignite(it, me, m.s, o);
     }
   },
-  round() { st.done = this.clock() >= 0; st.seen = st.done; st.ended = 0; st.clk = this.clock(); st.fired = 0; st.kinds.clear(); st.last = []; secs = null; fw.q = []; $('count').hidden = true; if (st.done) { setLed(String(YEAR)); U.uShow.value = 1; } else { setLed(''); U.uShow.value = 0; } },
-  spawn() { this.round(); const i = this.id; CAM.position.x = [0, 1.5, -1.5, 3, -3, 4.3][i % 6]; CAM.position.z = 3.4 + (i / 6 | 0) * 1.6; },
+  spawn() { const i = this.id; CAM.position.x = [0, 1.5, -1.5, 3, -3, 4.3][i % 6]; CAM.position.z = 3.4 + (i / 6 | 0) * 1.6; },
   arrive() { if (this.on) { this.spawn(); this.last = ''; } for (const o of this.others.values()) this.dress(o); },
 
   // ---------- Pemain lain ----------

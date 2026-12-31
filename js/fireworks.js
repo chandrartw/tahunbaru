@@ -6,8 +6,8 @@ const COLS = [RED, GOLD, GREEN, BLUE, PINK, WHITE, CYAN, ORANGE, VIOLET];
 const mulc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
 const STAR_HEAD = `
-attribute vec4 a0,a1,a2,a3,a4; uniform vec2 uVp; uniform float uPx,uMin,uWind; varying vec3 vC; varying vec2 vS;
-vec3 P(float t){ float e=(1.-exp(-a4.x*t))/a4.x; return a0.xyz+a1.xyz*e+vec3(uWind*.3,-a4.y,0.)*(t-e)/a4.x; }
+attribute vec4 a0,a1,a2,a3,a4; uniform vec2 uVp; uniform float uPx,uMin,uWind,uShore,uWatY; varying vec3 vC; varying vec2 vS;
+vec3 P(float t){ float e=(1.-exp(-a4.x*t))/a4.x; vec3 p=a0.xyz+a1.xyz*e+vec3(uWind*.3,-a4.y,0.)*(t-e)/a4.x; float f=p.z<uShore?uWatY:.03; float b=f-p.y; if(b>0.) p.y=f+min(b*.22,1.2)*exp(-b*.1); return p; }
 `;
 const RIB_VS = STAR_HEAD + `
 void main(){ vC=vec3(0.); vS=vec2(0.); gl_Position=vec4(2.,2.,2.,1.); float t=uT-a0.w; if(t<0.||t>a1.w||a3.w<=0.) return;
@@ -18,14 +18,14 @@ void main(){ vC=vec3(0.); vS=vec2(0.); gl_Position=vec4(2.,2.,2.,1.); float t=uT
   float f=pow(1.-u,.7)*(1.-s); f*=f*.4+.6; vec3 col=mix(a2.rgb,a3.rgb,smoothstep(.3,.62,u-s*.1)); col=mix(col,col*vec3(1.,.62,.3)+vec3(.12,.045,.01)*dot(col,vec3(.4)),s*.75);
   float tw=1.; if(a4.z>0.) tw=mix(1.,step(.45,fract(sin(floor(ts*14.)*12.9+a4.w*78.2)*43758.5))*1.7,a4.z*step(.25,u));
   vC=col*f*tw*clamp(px/uMin,.4,1.); vS=vec2(position.y,s); }`;
-const RIB_FS = `varying vec3 vC; varying vec2 vS; void main(){ float a=1.-vS.x*vS.x; gl_FragColor=vec4(addc(vC*a),1.); }`;
+const RIB_FS = `varying vec3 vC; varying vec2 vS; void main(){ float a=max(1.-vS.x*vS.x,0.); gl_FragColor=vec4(addc(max(vC,0.)*a),1.); }`;
 const GLOW_VS = STAR_HEAD + `
 void main(){ vC=vec3(0.); vS=vec2(0.); gl_Position=vec4(2.,2.,2.,1.); float t=uT-a0.w; if(t<0.||t>a1.w) return;
   float u=t/a1.w; vec4 c=projectionMatrix*viewMatrix*vec4(P(t),1.); if(c.w<.2) return;
   float px=a2.w*uPx/c.w*5.5, w=clamp(px,uMin*3.,uPx*1.1); c.xy+=position.xy*w/uVp*c.w; gl_Position=c;
   float tw=1.; if(a4.z>0.) tw=mix(1.,step(.45,fract(sin(floor(t*14.)*12.9+a4.w*78.2)*43758.5))*1.9,a4.z*step(.25,u));
   vC=mix(a2.rgb,a3.rgb,smoothstep(.3,.62,u))*pow(1.-u,.6)*tw*clamp(px/(uMin*3.),.35,1.)*(1.+2.*exp(-t*9.)); vS=position.xy; }`;
-const GLOW_FS = `varying vec3 vC; varying vec2 vS; void main(){ float r=dot(vS,vS); if(r>1.) discard; float a=exp(-r*5.5)-.004; float k=exp(-r*42.); gl_FragColor=vec4(addc(vC*(a*.3+k*1.6)+dot(vC,vec3(.33))*k*.8),1.); }`;
+const GLOW_FS = `varying vec3 vC; varying vec2 vS; void main(){ float r=dot(vS,vS); if(r>1.) discard; float a=max(exp(-r*5.5)-.0042,0.); float k=exp(-r*42.); gl_FragColor=vec4(addc(vC*(a*.3+k*1.6)+dot(vC,vec3(.33))*k*.8),1.); }`;
 const SMOKE_VS = `
 attribute vec4 a0,a1,a2; varying vec4 vC; varying vec2 vS; uniform float uWind;
 void main(){ float t=uT-a0.w; vC=vec4(0.); vS=position.xy; gl_Position=vec4(2.,2.,2.,1.); if(t<0.||t>a1.w) return; float u=t/a1.w;
@@ -99,7 +99,7 @@ class Fireworks {
 
   // ---------- Ledakan ----------
   burst(type, x, y, z, R, o = {}) {
-    const n0 = k => Math.max(6, Math.round(k * this.mul * (o.n || 1))), B = 1.9, sz = R * .0125;
+    const n0 = k => Math.max(6, Math.round(k * this.mul * (o.n || 1))), B = 1.9, sz = R * .0125 * clamp(R / 22, .3, 1);
     const c1 = mulc(o.c1 || pick(COLS), B), c2 = mulc(o.c2 || pick(COLS), B);
     let light = o.c1 || [c1[0] / B, c1[1] / B, c1[2] / B];
     const sphere = (i, n) => { const h = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - h * h), a = i * 2.39996 + this.sp; return [Math.cos(a) * r, h, Math.sin(a) * r]; }; this.sp = rnd(TAU);
@@ -113,7 +113,7 @@ class Fireworks {
     else if (type === 'strobo') { light = WHITE; ball(n0(110), 1.6, R * 1.6, 3.6, mulc(o.c1 || WHITE, 2.1), mulc(WHITE, 2.4), sz * 1.2, .1, R * .05, 1, .3); }
     else if (type === 'hati' || type === 'teks') {
       const yaw = o.yaw ?? camYaw(), cx = Math.cos(yaw), sx = -Math.sin(yaw), pts = o.pts || heartPts(n0(70)), k = 2.4, a = type === 'hati' ? mulc(PINK, 2.2) : c1, b = type === 'hati' ? mulc(RED, 2.2) : c2; if (type === 'hati') light = PINK;
-      for (const p of pts) S([p[0] * cx, p[1], p[0] * sx], R * k, o.life || 2.6, a, b, sz * (type === 'hati' ? 1.5 : 1.3), .08, k, R * .05, 0);
+      const cp = Math.cos(o.pitch || 0), sp = Math.sin(o.pitch || 0); for (const p of pts) S([p[0] * cx - p[1] * sx * sp, p[1] * cp, p[0] * sx + p[1] * cx * sp], R * k, o.life || 2.6, a, b, sz * (type === 'hati' ? 1.5 : 1.3), .08, k, R * .05, 0);
       if (type === 'hati') ball(n0(24), 1.8, R * .5, 1.3, mulc(WHITE, 1.6), a, sz * .8, .1, R * .08);
     }
     else if (type === 'crossette') { const n = n0(16), T1 = .75, k = 1.5, g = R * .1; for (let i = 0; i < n; i++) { const d = sphere(i, n), v = d.map(q => q * R * 1.35); this.star(x, y, z, ...v, T1, c1, c1, sz * 1.5, .4, k, g); const p = Fireworks.at([x, y, z], v, T1, k, g); for (let j = 0; j < 4; j++) { const a = j / 4 * TAU + .6, w = R * .75; this.star(p[0], p[1], p[2], Math.cos(a) * w, Math.sin(a) * w, d[2] * w * .3, 1, c2, c2, sz * 1.2, .3, 2, g, 0, T1); } } SFX.crackle(this.dist(x, y, z), .5, T1); }
@@ -122,12 +122,12 @@ class Fireworks {
     this.star(x, y, z, 0, 0, 0, .28, mulc(light, 2.6), mulc(light, 1), R * .13, 0, 1, 0);
     this.flash(x, y, z, light, o.I ?? 1.1, Math.max(R * 2.2, 18), type === 'willow' ? 1.1 : 2.3);
     if (!o.nosmoke) { const k = this.sn > 30 ? 3 : 1; for (let i = 0; i < k; i++) this.smoke(x + rnd(-R, R) * .3, y + rnd(-R, R) * .25, z + rnd(-R, R) * .3, R * rnd(.5, .8), rnd(7, 11), .3, rnd(-2, 2), rnd(-1, 1), 0); }
-    if (!o.mute) SFX.boom(this.dist(x, y, z), clamp(R / 55, .15, 1.4), x, z);
+    if (!o.mute) SFX.boom(this.dist(x, y, z), clamp(R / 55, .15, 1.4), x, z, type);
   }
   dist(x, y, z) { const c = CAM.position; return Math.hypot(x - c.x, y - c.y, z - c.z); }
   // Meluncur dari p ke titik `to`, lalu meledak
   launch(p, to, time, type, R, o = {}) {
-    const k = .55, g = 9, v = Fireworks.aim(p, to, time, k, g), s = o.s || .16, gold = mulc(GOLD, 1.5);
+    const k = .55, g = o.g ?? 9, v = Fireworks.aim(p, to, time, k, g), s = o.s || .16, gold = mulc(GOLD, 1.5);
     this.star(p[0], p[1], p[2], v[0], v[1], v[2], time, gold, gold, s, o.tail ?? .42, k, g);
     const n = Math.round(16 * this.mul); for (let i = 0; i < n; i++) { const t = i / n * time * .95, q = Fireworks.at(p, v, t, k, g); this.star(q[0], q[1], q[2], rnd(-2, 2), rnd(-6, -1), rnd(-2, 2), rnd(.3, .7), gold, mulc(ORANGE, .8), s * .35, .08, 1.5, 6, 0, t); }
     if (o.whistle) SFX.whistle(time); if (!o.mute) SFX.thump(this.dist(...p));
@@ -145,13 +145,13 @@ function textPts(str, n) {
 
 // ---------- Daftar kembang api pemain ----------
 const ITEMS = [
-  { id: 'roket', g: 0, name: 'Roket', cd: .3, prop: 'roket', pts: 5, hint: 'Meluncur ke arah pandanganmu' },
+  { id: 'roket', g: 0, name: 'Roket', cd: .3, prop: 'roket', pts: 5, hint: 'Meluncur ke titik bidik, ke mana saja' },
   { id: 'krisan', g: 0, name: 'Krisan', cd: .6, prop: 'tabung', c: RED, pts: 8, hint: 'Bola besar dua warna' },
   { id: 'willow', g: 0, name: 'Willow', cd: .7, prop: 'tabung', c: GOLD, pts: 8, hint: 'Hujan emas yang jatuh pelan' },
   { id: 'hati', g: 0, name: 'Hati', cd: .6, prop: 'tabung', c: PINK, pts: 8, hint: 'Bentuk hati di langit' },
   { id: 'strobo', g: 0, name: 'Kelip', cd: .6, prop: 'tabung', c: WHITE, pts: 8, hint: 'Ratusan titik putih berkelip' },
   { id: 'cake', g: 0, name: 'Cake 25', cd: 3, prop: 'dupa', pts: 14, hint: 'Dua puluh lima tembakan beruntun' },
-  { id: 'mancur', g: 1, name: 'Air mancur', cd: 1.2, prop: 'dupa', pts: 7, hint: 'Percikan tinggi dari tanah' },
+  { id: 'mancur', g: 1, name: 'Air mancur', cd: 1.2, prop: 'dupa', pts: 7, hint: 'Muncul di lantai yang kamu lihat' },
   { id: 'gasing', g: 1, name: 'Gasing', cd: 1, prop: 'dupa', pts: 6, hint: 'Berputar liar di lantai' },
   { id: 'petasan', g: 1, name: 'Petasan', cd: 1.5, prop: 'dupa', pts: 7, hint: 'Renteng merah yang ribut' },
   { id: 'kawat', g: 2, name: 'Kawat', cd: .5, prop: 'kawat', pts: 6, hold: 28, hint: 'Tahan tombol untuk melukis cahaya' },

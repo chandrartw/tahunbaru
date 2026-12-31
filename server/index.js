@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 
 const CODE = /^[A-HJ-NP-Z2-9]{5}$/, LOCS = ['dubai', 'monas', 'london'];
 const ITEMS = ['roket', 'krisan', 'willow', 'hati', 'strobo', 'cake', 'mancur', 'gasing', 'petasan', 'kawat', 'tembak', 'suar'];
-const MAX = 12, ROUND = 120e3, EXPIRE = 10 * 60e3, DECAY = 1.15;
+const MAX = 12, SIM = 62e3, DAY = 86400e3, EXPIRE = 10 * 60e3, DECAY = 1.15;
 
 const num = (v, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, Math.round(v * 1000) / 1000)) : 0;
 const cleanName = s => String(s || '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 14) || 'Tamu';
@@ -29,16 +29,18 @@ export class Room extends DurableObject {
     return this.ctx.getWebSockets().filter(w => w !== except && w.readyState === 1 && w.deserializeAttachment()).map(ws => ({ ws, a: ws.deserializeAttachment() })).sort((x, y) => x.a.join - y.a.join || x.a.id - y.a.id);
   }
   send(o, except) { const s = JSON.stringify(o); for (const { ws } of this.live(except)) try { ws.send(s); } catch { } }
-  state(except) { const L = this.live(except); return { t: 'state', loc: this.room.loc, mid: this.room.mid, hype: this.hype(), host: L.length ? L[0].a.id : -1, now: Date.now() }; }
+  state(except) { const L = this.live(except); return { t: 'state', loc: this.room.loc, sim: this.sim(), hype: this.hype(), host: L.length ? L[0].a.id : -1, now: Date.now() }; }
   hype(add = 0) { const n = Date.now(), r = this.room; r.h = Math.min(100, Math.max(0, r.h - (n - r.ht) / 1000 * DECAY) + add); r.ht = n; return Math.round(r.h * 10) / 10; }
-  round() { Object.assign(this.room, { mid: Date.now() + ROUND, h: 12, ht: Date.now() }); }
+  // Simulasi hitung mundur yang masih berjalan; pertunjukan utama selalu mengikuti jam WIB di tiap pemain
+  sim() { const s = this.room.sim || 0; return Date.now() < s + SIM ? s : 0; }
+  fresh() { Object.assign(this.room, { sim: 0, h: 12, ht: Date.now() }); }
   save() { this.saved = Date.now(); return this.ctx.storage.put('room', this.room); }
 
   async fetch(req) {
     const q = new URL(req.url).searchParams, [client, ws] = Object.values(new WebSocketPair()), L = this.live();
     const refuse = (code, why) => { ws.accept(); ws.close(code, why); return new Response(null, { status: 101, webSocket: client }); };
     if (L.length >= MAX) return refuse(4003, 'penuh');
-    if (!this.room) { if (q.get('baru') !== '1') return refuse(4004, 'tidak ada'); this.room = { loc: LOCS.includes(q.get('loc')) ? q.get('loc') : 'monas' }; this.round(); }
+    if (!this.room) { if (q.get('baru') !== '1') return refuse(4004, 'tidak ada'); this.room = { loc: LOCS.includes(q.get('loc')) ? q.get('loc') : 'monas' }; this.fresh(); }
     else if (q.get('baru') === '1') return refuse(4009, 'kode terpakai');
     const used = new Set(L.map(p => p.a.id)); let id = 0; while (used.has(id)) id++;
     this.ctx.acceptWebSocket(ws); const a = { id, name: cleanName(q.get('nama')), join: Date.now() }; ws.serializeAttachment(a);
@@ -63,7 +65,7 @@ export class Room extends DurableObject {
       this.send({ t: 'f', id: a.id, it: m.it, s: num(m.s, 1, 2e9) | 0, p: (Array.isArray(m.p) ? m.p : []).slice(0, 4).map((v, i) => num(v, i > 1 ? -1e4 : -10, i > 1 ? 1e4 : 10)), h });
     } else if (m.t === 'padam') this.send({ t: 'padam', id: a.id }, ws);
     else if (host()) {
-      if (m.t === 'cepat') { if (this.room.mid - n < 11e3) return; this.room.mid = n + 10.5e3; } else if (m.t === 'ulang') this.round(); else if (m.t === 'lokasi' && LOCS.includes(m.loc)) { this.room.loc = m.loc; this.round(); } else return;
+      if (m.t === 'cepat') { const w = (n + 7 * 3600e3) % DAY; if (this.sim() || w < SIM || w > DAY - 75e3) return; this.room.sim = n + 10.5e3; } else if (m.t === 'lokasi' && LOCS.includes(m.loc)) { this.fresh(); this.room.loc = m.loc; } else return;
       await this.save(); this.send(this.state());
     }
   }

@@ -11,9 +11,9 @@ const pick = a => a[Math.random() * a.length | 0];
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
 const QUALITY = [
-  { name: 'Rendah', dpr: 1, parts: 1500, mul: .5, seg: 3, refl: .28, post: 0, hq: 0, msaa: 0, crowd: 45, trees: .55, smoke: 12, jets: .5 },
-  { name: 'Sedang', dpr: 1.2, parts: 2800, mul: .75, seg: 5, refl: .4, post: 1, hq: 0, msaa: 0, crowd: 85, trees: .8, smoke: 24, jets: .7 },
-  { name: 'Tinggi', dpr: 1.7, parts: 5200, mul: 1, seg: 7, refl: .5, post: 1, hq: 1, msaa: 4, crowd: 130, trees: 1, smoke: 40, jets: 1 },
+  { name: 'Rendah', dpr: 1, parts: 2300, mul: .5, seg: 3, refl: .28, post: 0, hq: 0, msaa: 0, crowd: 45, trees: .55, smoke: 12, jets: .5 },
+  { name: 'Sedang', dpr: 1.2, parts: 3800, mul: .75, seg: 5, refl: .4, post: 1, hq: 0, msaa: 0, crowd: 85, trees: .8, smoke: 24, jets: .7 },
+  { name: 'Tinggi', dpr: 1.7, parts: 6500, mul: 1, seg: 7, refl: .5, post: 1, hq: 1, msaa: 4, crowd: 130, trees: 1, smoke: 40, jets: 1 },
   { name: 'Ultra', dpr: 2.6, parts: 9500, mul: 1.5, seg: 10, refl: .75, post: 1, hq: 1, msaa: 4, crowd: 190, trees: 1, smoke: 64, jets: 1 },
 ];
 
@@ -25,7 +25,8 @@ const U = {
   uHp: { value: V3(0, 1, 0) }, uHc: { value: V3(0, 0, 0) },
   uSkyTop: { value: V3(.004, .008, .02) }, uSkyHor: { value: V3(.05, .045, .05) }, uAmb: { value: V3(.05, .06, .08) },
   uFog: { value: .0007 }, uHype: { value: 0 }, uWin: { value: null }, uLed: { value: null }, uShow: { value: 0 },
-  uCyc: { value: .06 }, uWind: { value: 1.5 },
+  uCyc: { value: .06 }, uWind: { value: 1.5 }, uSkyT: { value: null }, uGrS: { value: V3(.01, .016, .03) }, uGrH: { value: V3(1, .98, .94) },
+  uShore: { value: -1e5 }, uWatY: { value: 0 }, uGlow: { value: V3(.3, .16, .07) },
 };
 
 const GL_COMMON = `
@@ -40,7 +41,15 @@ vec3 lite(vec3 p, vec3 n){
 vec3 cyc(float x){ return .5+.5*cos(6.2832*(x+vec3(0.,.33,.67))); }
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 `;
+const GL_GRADE = `
+// Color grading: bayangan sejuk, sorotan hangat, kontras lembut
+vec3 grade(vec3 c){ float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.1); c=mix(c,c*c*(3.-2.*c),.32); float k=1.-l; return c*mix(vec3(1.),uGrH,l)+uGrS*k*k*k*k; }
+`;
 const GL_FRAG = `
+uniform vec3 uGrS,uGrH,uGlow; uniform sampler2D uSkyT;
+// Langit dipanggang sekali ke tekstur (rgb = akar warna, a = kerapatan awan)
+vec4 skyT(vec3 d){ vec4 t=texture2D(uSkyT,vec2(atan(d.z,d.x)*.159155+.5,.01+.98*sqrt(clamp(d.y,0.,1.)))); t.rgb*=t.rgb; return t; }
+${GL_GRADE}
 vec3 tm(vec3 c){ c*=1.15; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); return pow(clamp(c,0.,1.),vec3(.4545)); }
 vec3 dither(){ return vec3((hash(gl_FragCoord.xy*.0137)-.5)/200.); }
 #ifdef POST
@@ -48,7 +57,7 @@ vec3 fin(vec3 c){ return max(c,0.); }
 vec3 addc(vec3 c){ return c; }
 vec3 dec(vec3 c){ return c; }
 #else
-vec3 fin(vec3 c){ return tm(c)+dither(); }
+vec3 fin(vec3 c){ return grade(tm(c))+dither(); }
 vec3 addc(vec3 c){ return tm(c); }
 vec3 dec(vec3 c){ return pow(c,vec3(2.2))*.85; }
 #endif
@@ -69,13 +78,13 @@ const ADD = { transparent: true, depthWrite: false, blending: T.CustomBlending, 
 // aM: x = pancaran, y = gaya jendela (1 kotak, 2 pita, 3 LED Burj), z = ikut warna instance, w = warna berganti
 const LIT_VS = `
 attribute vec3 color; attribute vec4 aM;
-varying vec3 vC,vN,vW; varying vec2 vU; varying vec4 vM; varying float vF;
+varying vec3 vC,vN,vW,vP; varying vec2 vU; varying vec4 vM; varying float vF;
 #ifndef HQ
 varying vec3 vL;
 #endif
 uniform float uHype;
 void main(){
-  vec4 p=vec4(position,1.); vec3 n=normal; vC=color;
+  vec4 p=vec4(position,1.); vec3 n=normal; vC=color; vP=position;
   #ifdef USE_INSTANCING
     float ph=instanceMatrix[3].x*3.1+instanceMatrix[3].z*1.7;
     #ifdef CROWD
@@ -91,48 +100,67 @@ void main(){
     #endif
   #endif
   vec4 w=modelMatrix*p; vW=w.xyz; vN=normalize(mat3(modelMatrix)*n); vU=uv; vM=aM;
-  float d=distance(w.xyz,cameraPosition); vF=1.-exp(-d*uFog*(1.-.35*clamp(w.y/400.,0.,1.)));
+  float d=distance(w.xyz,cameraPosition); vF=1.-exp(-d*uFog*(.45+.75*exp(-max(w.y,0.)*.011)));
   #ifndef HQ
     vL=lite(vW,vN);
   #endif
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;
 const LIT_FS = `
-varying vec3 vC,vN,vW; varying vec2 vU; varying vec4 vM; varying float vF;
+varying vec3 vC,vN,vW,vP; varying vec2 vU; varying vec4 vM; varying float vF;
 #ifndef HQ
 varying vec3 vL;
 #endif
 uniform sampler2D uWin,uLed; uniform float uShow,uCyc;
 void main(){
-  vec3 n=normalize(vN);
+  vec3 n=normalize(vN), V=normalize(vW-cameraPosition); vec3 A=vC;
+  #ifdef LEAF
+    // Tepi rimbun: buang potongan kecil di pinggir siluet
+    vec3 q3=floor(vP*7.5); float hs=fract(sin(dot(q3,vec3(12.9,78.2,37.7)))*43758.5); if(hs>.28+1.25*abs(dot(n,V))) discard; A*=.55+.9*hs;
+  #endif
   #ifdef HQ
     vec3 l=lite(vW,n);
   #else
     vec3 l=vL;
   #endif
-  vec3 c=vC*l, e=vC*vM.x;
+  vec3 c=A*l, e=vC*vM.x;
   if(vM.w>0.) e*=mix(vec3(1.),cyc(vU.x+uT*uCyc)*1.4,vM.w);
-  if(vM.y>2.5){
-    // Fasad LED Burj Khalifa: sirip vertikal + pola cahaya berjalan
-    vec4 t=texture2D(uWin,vU*vec2(1.6,1.));
-    float h=vW.y, a=vU.x*40.; float fin1=.55+.45*cos(a*6.2832*.8);
-    vec3 warm=vec3(1.,.74,.45)*(.05+t.g*.5);
+  float rim=pow(1.-abs(dot(n,V)),3.);
+  #ifdef CROWD
+    c=A*l*.75+uSkyHor*rim*1.5+uGlow*rim*.25;
+  #endif
+  if(vM.y>3.5){
+    // Monas: marmer disorot dari bawah; saat pertunjukan menjadi video mapping merah putih
+    float h=vW.y; vec3 m=vec3(0.); float a=vU.x*4.;
+    float fl=fract(a), sw=smoothstep(.0,.06,fract(h*.016-uT*.16))-smoothstep(.5,.56,fract(h*.016-uT*.16));
+    m=mix(vec3(1.1,1.02,.95),vec3(1.25,.04,.03),sw);
+    float par=sin(h*.55+abs(fl-.5)*11.+uT*1.4)*sin(h*.21-uT*.7); m*=.55+.75*smoothstep(-.1,.5,par);
+    m+=vec3(1.3,.75,.2)*pow(.5+.5*sin(h*.09-uT*3.2),22.);
+    e=mix(e,m*.42,uShow); c*=mix(1.,.45,uShow);
+  } else if(vM.y>2.5){
+    // Fasad LED Burj Khalifa: baja dan kaca bercahaya sampanye, pola penuh saat pertunjukan
+    vec4 t=texture2D(uWin,vU*vec2(1.6,1.)); float h=vW.y, a=vU.x*40., fn=.5+.5*cos(a*5.03);
+    vec3 r=reflect(V,n); c+=skyT(vec3(r.x,abs(r.y),r.z)).rgb*(.25+.75*rim);
+    vec3 warm=vec3(1.,.76,.5)*(.035+.12*fn*fn+t.g*.34)*(.55+.45*exp(-h*.004)); warm+=vec3(1.,.8,.55)*.5*smoothstep(.93,1.,fract(h/28.));
     float w1=pow(.5+.5*sin(h*.035-uT*1.7+a*.35),3.), w2=pow(.5+.5*sin(h*.012+uT*.6),2.);
-    float tw=step(.965,hash(floor(vec2(a*1.3,h*.22))+floor(uT*3.)));
-    vec3 led=cyc(h*.0011-uT*.05+w2*.15)*(w1*.9+.12)*fin1+tw*vec3(1.4);
-    e+=mix(warm+led*.16,led*1.05+warm*.35,uShow);
+    float tw=step(.975,hash(floor(vec2(a*1.3,h*.22))+floor(uT*3.)));
+    vec3 led=mix(cyc(h*.0011-uT*.05+w2*.15),vec3(1.,.85,.6),.25)*(w1*.95+.1)*(.35+.65*fn)+tw*vec3(1.4);
+    e+=mix(warm+tw*vec3(.5,.42,.3),led*.8+warm*.3,uShow); c*=mix(1.,.4,uShow);
     vec2 q=vec2((vW.x-12.)/62.+.5,(h-120.)/290.);
-    if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&n.z>.1){ float x=texture2D(uLed,q).r; e=mix(e,vec3(2.2,2.,1.7),x*uShow); }
+    if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&n.z>.1){ float x=texture2D(uLed,q).r; e=mix(e*mix(1.,.35,uShow),vec3(2.4,2.15,1.8),x*uShow); }
   } else if(vM.y>.5){
-    vec4 t=texture2D(uWin,vU); float w=vM.y<1.5?t.r:t.g;
-    e+=mix(vec3(1.,.66,.34),vec3(.72,.86,1.),t.b)*w*1.15;
-    e+=uSkyHor*exp(-max(vW.y,0.)*.05)*1.2*(vC+.1);
+    // Gedung: jendela menyala berkelompok, kaca memantulkan langit
+    vec4 t=texture2D(uWin,vU); float st=step(1.5,vM.y), w=mix(t.r,t.g,st);
+    vec3 wc=mix(vec3(1.,.56,.24),vec3(1.,.83,.6),smoothstep(0.,.5,t.b)); wc=mix(wc,vec3(.66,.84,1.),smoothstep(.62,.9,t.b));
+    vec3 r=reflect(V,n); float F=.1+.9*rim; c+=skyT(vec3(r.x,abs(r.y),r.z)).rgb*mix(t.a,.7,st)*F*1.1;
+    e+=wc*w*w*1.55; float g0=exp(-max(vW.y,0.)*.028); e+=uGlow*g0*(vC*3.+.06)*.9; c*=.55+.45*(1.-g0);
     #ifdef HQ
-      vec3 v=normalize(cameraPosition-vW), r=reflect(-v,n);
-      for(int i=0;i<${NF};i++){ vec3 d=uFp[i].xyz-vW; e+=uFc[i]*pow(max(dot(r,normalize(d)),0.),12.)*.35*uFp[i].w*uFp[i].w/(uFp[i].w*uFp[i].w+dot(d,d)); }
+      for(int i=0;i<${NF};i++){ vec3 d=uFp[i].xyz-vW; e+=uFc[i]*pow(max(dot(r,normalize(d)),0.),14.)*.4*uFp[i].w*uFp[i].w/(uFp[i].w*uFp[i].w+dot(d,d)); }
     #endif
   }
-  c=mix(c+e,uSkyHor*.9,vF*(1.-.45*clamp(dot(e,vec3(.33)),0.,1.)));
+  vec3 fg=skyT(normalize(vec3(V.x,.012+max(V.y,0.)*.35,V.z))).rgb;
+  for(int i=0;i<${NF};i++) fg+=uFc[i]*.012*step(20.,uFp[i].w);
+  c=mix(c+e,fg,vF*(1.-.5*clamp(dot(e,vec3(.33)),0.,1.)));
   gl_FragColor=vec4(fin(c),1.);
 }`;
 
@@ -148,9 +176,9 @@ class Post {
       float b=max(c.r,max(c.g,c.b)); if(th>0.) c=min(c,vec3(6.))*smoothstep(th*.4,th*1.6,b); gl_FragColor=vec4(c,1.); }`, { th: { value: 0 } });
     this.up = mk(`uniform float k; void main(){ vec2 p=px; vec3 c=texture2D(t,v+vec2(p.x*2.,0.)).rgb+texture2D(t,v-vec2(p.x*2.,0.)).rgb+texture2D(t,v+vec2(0.,p.y*2.)).rgb+texture2D(t,v-vec2(0.,p.y*2.)).rgb;
       c+=2.*(texture2D(t,v+p).rgb+texture2D(t,v-p).rgb+texture2D(t,v+vec2(p.x,-p.y)).rgb+texture2D(t,v+vec2(-p.x,p.y)).rgb); gl_FragColor=vec4(c/12.*k,1.); }`, { k: { value: 1 } }, ADD);
-    this.comp = mk(`uniform sampler2D b; uniform float s; float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-      void main(){ vec3 c=texture2D(t,v).rgb+texture2D(b,v).rgb*s; vec2 q=v-.5; c*=1.-dot(q,q)*.65; c*=1.15;
-      c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(.4545)); gl_FragColor=vec4(c+(h(gl_FragCoord.xy*.0137)-.5)/180.,1.); }`, { b: { value: null }, s: { value: .55 } });
+    this.comp = mk(`uniform sampler2D b; uniform float s,tm; uniform vec3 uGrS,uGrH; ${GL_GRADE} float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+      void main(){ vec3 c=texture2D(t,v).rgb+texture2D(b,v).rgb*s*vec3(1.06,1.,.95); vec2 q=v-.5; c*=1.-dot(q,q)*.65; c*=1.15;
+      c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=grade(pow(clamp(c,0.,1.),vec3(.4545))); float gr=h(gl_FragCoord.xy*.0137+fract(tm)*.31)-.5; gl_FragColor=vec4(c+gr*.022*(1.-.6*c),1.); }`, { b: { value: null }, s: { value: .55 }, tm: U.uT, uGrS: U.uGrS, uGrH: U.uGrH });
     this.quad = new T.Mesh(fsTri, this.down); this.quad.frustumCulled = false; this.scene.add(this.quad);
     const gl = r.getContext();
     this.hdr = r.capabilities.isWebGL2 && (gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
@@ -189,23 +217,18 @@ function dataTex(w, h, f) {
   const t = new T.DataTexture(d, w, h, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 function makeTextures() {
-  const R = seeded(77), lit = [];
-  for (let i = 0; i < 512; i++) { const floor = R(); lit.push([R() < .42 ? .35 + R() * .65 : R() * .05, R(), floor]); }
-  const strip = Array.from({ length: 32 }, () => R() < .55 ? .3 + R() * .7 : .04);
-  // R: jendela kotak, G: pita per lantai, B: hangat atau dingin
-  U.uWin.value = dataTex(256, 512, (x, y) => {
-    const cx = x >> 4, cy = y >> 4, L = lit[cy * 16 + cx], fx = x & 15, fy = y & 15;
-    const w = fx > 2 && fx < 13 && fy > 3 && fy < 12 ? L[0] * (fy > 9 ? 1 : .75) : 0;
-    const s = fy > 5 && fy < 11 && fx !== 0 ? strip[cy] * (.45 + .55 * lit[cy * 16 + (cx >> 1)][1]) : 0;
-    return [w, s, L[1] > .72 ? .9 : L[1] * .25, 1];
+  // Jendela: 32 kolom x 64 lantai. R jendela satuan, G pita per lantai, B suhu warna, A kaca
+  const R = seeded(77), C = 32, F = 64, lit = [], fl = Array.from({ length: F }, () => ({ on: R() < .34 ? .55 + R() * .45 : R() < .2 ? .16 : 0, w: R() })), zone = Array.from({ length: 8 * 16 }, () => R());
+  for (let y = 0; y < F; y++) for (let x = 0; x < C; x++) { const z = zone[(y >> 2) * 8 + (x >> 2)], p = z < .3 ? .06 : z < .75 ? .26 : .6; lit.push({ a: R() < p ? .35 + R() ** 2 * .65 : R() < .1 ? .1 : 0, w: clamp(z * .55 + R() * .45, 0, 1), b: R() < .35 ? .35 + R() * .5 : 1, k: R() }); }
+  U.uWin.value = dataTex(512, 1024, (x, y) => {
+    const cx = x >> 4, cy = y >> 4, L = lit[cy * C + cx], fx = x & 15, fy = y & 15, pane = fx > 1 && fx < 14 && fy > 3 && fy < 14, mul = fx === 7 ? .35 : 1;
+    const blind = fy > 13 - (1 - L.b) * 10 ? .35 : 1, a = pane ? L.a * mul * blind * (.75 + .25 * (13 - fy) / 10) : 0, Q = fl[cy], on = fy > 4 && fy < 12, seg = lit[cy * C + (cx >> 1)];
+    return [a, on ? Q.on * (seg.k < .72 ? .5 + .5 * seg.k : .08) * (fx === 0 ? .3 : 1) : 0, Q.on && fy ? lerp(L.w, Q.w, .4) : L.w, pane ? 1 : .12];
   });
   // Normal gelombang yang bisa diulang tanpa sambungan
   const W = Array.from({ length: 14 }, (_, i) => { const f = 1 + (i / 2 | 0); return [Math.round(rnd(-f, f)), Math.round(rnd(-f, f)) || 1, rnd(TAU), 1 / Math.sqrt(f)]; });
   U.uWave = { value: dataTex(128, 128, (x, y) => { let a = 0, b = 0; for (const w of W) { const c = Math.cos((x * w[0] + y * w[1]) / 128 * TAU + w[2]) * w[3]; a += c * w[0]; b += c * w[1]; } return [.5 + a * .035, .5 + b * .035, 1, 1]; }) };
-  // Ubin trotoar: R warna, G celah
-  const tone = Array.from({ length: 64 }, () => .75 + R() * .5);
-  U.uPave = { value: dataTex(256, 256, (x, y) => {
-    const row = y >> 5, sx = (x + (row & 1) * 32) & 255, col = sx >> 6, fx = sx & 63, fy = y & 31;
-    const g = fx < 2 || fy < 2 ? 0 : 1; return [clamp((g ? tone[row * 4 + col] : .5) * (.86 + R() * .2) * .62, 0, 1), g, R(), 1];
-  }) };
+  // Lempeng batu 1,2 x 0,6 m. R warna, G permukaan (0 = nat), B dan A riak halus
+  const tone = Array.from({ length: 16 }, () => .82 + R() * .3), sm = Array.from({ length: 33 * 33 }, () => R()), sn = (x, y) => { const f = 32 / 512, X = x * f, Y = y * f, i = X | 0, j = Y | 0, u = X - i, v = Y - j, q = (a, b) => sm[(b % 32) * 33 + a % 32]; return lerp(lerp(q(i, j), q(i + 1, j), u), lerp(q(i, j + 1), q(i + 1, j + 1), u), v); };
+  U.uPave = { value: dataTex(512, 512, (x, y) => { const row = y >> 7, sx = (x + (row & 1) * 128) & 511, col = sx >> 8, fx = sx & 255, fy = y & 127, e = Math.min(fx, 255 - fx, fy, 127 - fy), g = e < 1.5 ? 0 : e < 4 ? .7 : 1, n = sn(x, y); return [(.5 + .5 * g) * tone[row * 2 + col] * (.72 + n * .22 + R() * .13) * .72, g, .5 + (n - .5) * .5 + (R() - .5) * .16, .5 + (sn(y, x) - .5) * .5 + (R() - .5) * .16]; }) };
 }
