@@ -1,0 +1,12 @@
+.git
+.git/**
+.wrangler
+.wrangler/**
+node_modules
+node_modules/**
+server
+server/**
+README.md
+wrangler.toml
+.gitignore
+.assetsignore

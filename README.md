@@ -2,9 +2,23 @@
 
 Game web kembang api tahun baru dengan sudut pandang orang pertama. Pilih Burj Khalifa, Monas, atau London Eye, naikkan kemeriahan, lalu tunggu hitung mundur.
 
-## Menjalankan
+## Memasang (game + multiplayer)
 
-Tidak perlu proses build. Sajikan foldernya, misalnya `npx serve`, atau aktifkan GitHub Pages: Settings → Pages → Deploy from a branch → `main` / root.
+Game dan server multiplayer dipasang bersama sebagai satu Cloudflare Worker. Paket gratis cukup.
+
+**Lewat dashboard:** Workers & Pages → Create → Import a repository → pilih `tahunbaru`. Nama Worker harus `tahunbaru`, build command dikosongkan, deploy command `npx wrangler deploy`. Setiap push ke `main` akan terpasang otomatis.
+
+**Lewat terminal:** `npx wrangler login`, lalu `npx wrangler deploy` dari folder ini.
+
+Alamatnya `https://tahunbaru.<subdomain-kamu>.workers.dev`.
+
+GitHub Pages juga bisa dipakai untuk halamannya, tetapi mode bareng tetap butuh Worker di atas. Alamat Worker diatur di `SERVER` (`js/net.js`), dan asal halaman yang diizinkan di `ALLOWED_ORIGINS` (`wrangler.toml`).
+
+**Mencoba di komputer sendiri:** `npx wrangler dev`, lalu buka alamat yang muncul.
+
+## Main bareng
+
+Tekan **Main bareng**, buat ruang, lalu kirim kode atau linknya. Satu ruang memuat 12 orang. Tuan rumah (pemain pertama) bisa memindahkan lokasi, melompat ke 10 detik terakhir, dan mengulang hitung mundur. Ruang kosong dihapus setelah 10 menit.
 
 ## Kontrol
 
@@ -29,4 +43,6 @@ Empat tingkat: Rendah, Sedang, Tinggi, Ultra. Mode Otomatis menebak dari GPU, la
 - `js/hand.js`: tangan dan benda yang dipegang
 - `js/audio.js`: suara sintetis
 - `js/main.js`: kontrol, waktu, aksi, pertunjukan tengah malam
+- `js/net.js`: main bareng, sosok pemain lain
+- `server/index.js`: server ruang (Durable Object)
 - `lib/three.min.js`: three.js r128 (MIT)

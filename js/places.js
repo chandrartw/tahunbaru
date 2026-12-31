@@ -38,11 +38,14 @@ function bareGeo(L) { // pohon musim dingin London, dililit lampu
 const rs = R => R() * 2 - 1;
 
 // ---------- Orang ----------
-function peopleGeos(loc) {
+function peopleGeos(loc, ava) {
   const skin = loc === 'london' ? [.42, .28, .21] : loc === 'dubai' ? [.34, .21, .14] : [.33, .2, .13], pal = [[skin, [0]], [[.03, .024, .02], [0]], [[.6, .6, .6], [0, 0, 1]], [[.055, .06, .085], [0]], [[.03, .03, .03], [0]], [[1.4, 1.7, 2], [1]]];
   const body = (long) => [[.1, .05, .03, .1, .05, -.12, .05, .045, 4], [-.1, .05, .03, -.1, .05, -.12, .05, .045, 4], [.1, .1, 0, .095, .85, 0, .065, .095, long ? 2 : 3], [-.1, .1, 0, -.095, .85, 0, .065, .095, long ? 2 : 3], [.07, .92, 0, .09, 1.3, 0, .125, .125, 2], [-.07, .92, 0, -.09, 1.3, 0, .125, .125, 2], [-.17, 1.38, 0, .17, 1.38, 0, .075, .075, 2], [0, 1.4, 0, 0, 1.5, 0, .055, .055, 0], [0, 1.58, -.01, 0, 1.65, -.01, .09, .1, 0]];
   const hair = [[0, 1.67, .03, 0, 1.6, .045, .098, .085, 1]], long = [...hair, [0, 1.6, .05, 0, 1.38, .08, .09, .06, 1]], veil = [[0, 1.66, .02, 0, 1.42, .05, .115, .15, 2], [0, 1.42, 0, 0, 1.3, .02, .15, .16, 2]];
   const arm = (s, e, h) => [[s * .22, 1.36, 0, ...e, .055, .048, 2], [...e, ...h, .046, .036, 2], [...h, h[0], h[1] + .05, h[2] - .02, .04, .036, 0]];
+  if (ava) return [ // badan tanpa lengan kanan, dan lengan kanan berporos di bahu
+    new Geo().add(sdfMesh([...body(), ...(loc === 'dubai' ? hair : long), ...arm(-1, [-.27, 1.08, .02], [-.24, .86, -.08])], .07, [-.45, -.02, -.3], [.4, 1.85, .32], .042, pal)).tube([.038, 1.645, -.095], [.038, 1.645, -.112], .013, .009, [.02, .015, .015], [0], 8).tube([-.038, 1.645, -.095], [-.038, 1.645, -.112], .013, .009, [.02, .015, .015], [0], 8).tube([-.03, 1.592, -.098], [0, 1.58, -.106], .006, .007, [.3, .06, .06], [0], 5).tube([0, 1.58, -.106], [.03, 1.592, -.098], .007, .006, [.3, .06, .06], [0], 5).build(),
+    new Geo().add(sdfMesh([[0, 0, 0, .1, -.13, -.17, .056, .048, 2], [.1, -.13, -.17, .09, .06, -.4, .046, .036, 2], [.09, .06, -.4, .09, .11, -.42, .04, .036, 0]], .05, [-.1, -.25, -.52], [.2, .22, .1], .03, pal)).tube([.09, .06, -.42], [.11, .42, -.52], .007, .005, [.2, .2, .2], [0], 4).build()];
   const P = [ // memotret, melambai, dua tangan ke atas, berdiri, memegang kembang api
     [...body(), ...hair, ...arm(1, [.27, 1.24, -.2], [.1, 1.56, -.36]), ...arm(-1, [-.27, 1.24, -.2], [-.1, 1.56, -.36])],
     [...body(), ...long, ...arm(1, [.4, 1.58, -.03], [.36, 1.88, -.05]), ...arm(-1, [-.27, 1.08, .02], [-.24, .86, -.08])],
@@ -262,7 +265,7 @@ class Place {
 }
 let PALM, TREE, BARE; const PEOPLE = {}, M = {};
 function makeMaterials() {
-  M.lit = mat(LIT_VS, LIT_FS); M.lit2 = mat(LIT_VS, LIT_FS, {}, {}, { SWAY: 1 }); M.leaf = mat(LIT_VS, LIT_FS, { side: T.DoubleSide }, {}, { SWAY: 1 }); M.leaf2 = mat(LIT_VS, LIT_FS, {}, {}, { SWAY: 1 }); M.crowd = mat(LIT_VS, LIT_FS, {}, {}, { CROWD: 1 });
+  M.lit = mat(LIT_VS, LIT_FS); M.lit2 = mat(LIT_VS, LIT_FS, {}, {}, { SWAY: 1 }); M.leaf = mat(LIT_VS, LIT_FS, { side: T.DoubleSide }, {}, { SWAY: 1 }); M.leaf2 = mat(LIT_VS, LIT_FS, {}, {}, { SWAY: 1 }); M.crowd = mat(LIT_VS, LIT_FS, {}, {}, { CROWD: 1 }); M.ava = mat(LIT_VS, LIT_FS);
   M.lamp = mat(LAMP_VS, LAMP_FS, Object.assign({}, ADD)); M.sky = mat(SKY_VS, SKY_FS, { side: T.BackSide, depthWrite: false }, { uMoon: { value: V3(0, 1, 0) } });
   M.water = mat(WATER_VS, WATER_FS, {}, { uRefl: { value: null }, uTM: { value: new T.Matrix4() }, uDeep: { value: V3(0, 0, 0) }, uRip: { value: 1 } });
   M.ground = mat(GROUND_VS, GROUND_FS, {}, { uMap: { value: null }, uSpan: { value: 45 }, uTone: { value: V3(0, 0, 0) }, uLamp: { value: V3(0, 0, 0) } });
