@@ -14,7 +14,7 @@ const NET = {
   // ---------- Sambungan ----------
   join(code, make) {
     this.close(); this.err('Menyambung…'); const nick = $('nick').value.trim(); store.set('nick', nick); this.code = code; this.make = make; let ws;
-    try { ws = new WebSocket(`${this.base()}/ruang/${code}?nama=${encodeURIComponent(nick)}${make ? `&baru=1&loc=${st.loc}` : ''}`); } catch (e) { return this.err('Server ruang tidak bisa dihubungi dari halaman ini.'); }
+    try { ws = new WebSocket(`${this.base()}/ruang/${code}?nama=${encodeURIComponent(nick)}${make ? `&baru=1&loc=${st.loc}${$('priv').checked ? '&privat=1' : ''}` : ''}`); } catch (e) { return this.err('Server ruang tidak bisa dihubungi dari halaman ini.'); }
     this.ws = ws; const wait = setTimeout(() => { if (!this.on) ws.close(); }, 12000);
     ws.onmessage = e => { if (ws !== this.ws) return; let m; try { m = JSON.parse(e.data); } catch (_) { return; } clearTimeout(wait); this.got(m); };
     ws.onclose = e => {
@@ -35,7 +35,7 @@ const NET = {
       try { history.replaceState(null, '', '#' + this.code); } catch (e) { }
     } else if (m.t === 'pong') { const n = Date.now(), r = n - m.c; if (r >= 0 && r < this.rtt) { this.rtt = r; this.off = m.s + r / 2 - n; } }
     else if (m.t === 'state') {
-      if (this.rtt === 1e9) this.off = m.now - Date.now(); const was = this.host, moved = m.loc !== st.loc; this.host = m.host === this.id; this.hostId = m.host; if (m.sim && m.sim !== st.sim) $('end').hidden = true; st.sim = m.sim;
+      if (this.rtt === 1e9) this.off = m.now - Date.now(); const was = this.host, moved = m.loc !== st.loc; this.host = m.host === this.id; this.hostId = m.host; this.priv = m.priv; if (m.sim && m.sim !== st.sim) $('end').hidden = true; st.sim = m.sim;
       if (this.first || moved) { const f = this.first; this.first = false; $('end').hidden = true; if (f) { $('room').hidden = !this.make; play(true); this.spawn(); } if (moved) travel(m.loc); }
       st.hype = m.hype; if (this.host && !was && !this.make) this.toast('Sekarang kamu tuan rumah'); this.paint();
     } else if (m.t === 'masuk') { this.add(m.id, m.name); this.last = ''; this.toast(`${m.name} bergabung`); this.paint(); }
@@ -82,9 +82,17 @@ const NET = {
   err(s) { $('nerr').textContent = s; },
   toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => t.classList.remove('on'), 2600); },
   link() { const own = /github\.io$|workers\.dev$|^localhost$|^127\./.test(location.hostname); return (own ? location.origin + location.pathname : `https://${SERVER}/`) + '#' + this.code; },
-  sheet() { this.err(''); this.paint(); $('room').hidden = false; st.hold = false; if (document.pointerLockElement) document.exitPointerLock(); },
+  // Daftar ruang terbuka: disegarkan tiap 10 detik selama lembarnya terlihat, paling lama 3 menit
+  async rooms(n = 18) {
+    clearTimeout(this.lt); if (this.on || $('room').hidden) return; const ul = $('rooms'); let L = null;
+    try { const r = await fetch(this.base().replace(/^ws/, 'http') + '/ruang', { cache: 'no-store' }); if (r.ok) L = await r.json(); } catch (e) { } if (this.on || $('room').hidden) return;
+    const li = (...c) => { const e = document.createElement('li'); e.append(...c); return e; }, el = (t, x) => { const e = document.createElement(t); e.textContent = x; return e; };
+    ul.replaceChildren(...(L && L.length ? L.map(r => { const b = el('button', r.n >= r.maks ? 'Penuh' : 'Masuk'), d = document.createElement('div'); d.append(el('b', `Ruang ${r.nama || 'Tamu'}`), el('span', `${(PLACES[r.loc] || PLACES.monas).name}, ${r.n}/${r.maks} orang`)); b.disabled = r.n >= r.maks; b.setAttribute('aria-label', `Masuk ke ruang ${r.nama}`); b.onclick = () => { SFX.start(); this.join(r.code, false); }; return li(d, b); }) : [li(el('span', L ? 'Belum ada ruang yang buka. Buat yang pertama!' : 'Daftar ruang belum bisa dimuat.'))]));
+    if (n > 1) this.lt = setTimeout(() => this.rooms(n - 1), 10000);
+  },
+  sheet() { this.err(''); this.paint(); $('room').hidden = false; this.rooms(); st.hold = false; if (document.pointerLockElement) document.exitPointerLock(); },
   paint() {
-    $('lobby').hidden = this.on; $('inroom').hidden = !this.on; $('mkloc').textContent = PLACES[st.loc].name; const p = $('pill'); p.hidden = !this.on; if (!this.on) return; p.textContent = `Ruang ${this.code}, ${this.count()} orang`; $('rcode').textContent = this.code; $('rlink').value = this.link(); $('rloc').hidden = !this.host;
+    $('lobby').hidden = this.on; $('inroom').hidden = !this.on; $('mkloc').textContent = PLACES[st.loc].name; const p = $('pill'); p.hidden = !this.on; if (!this.on) return; p.textContent = `Ruang ${this.code}, ${this.count()} orang`; $('rcode').textContent = this.code; $('rlink').value = this.link(); $('rhint').textContent = this.priv ? 'Ruang privat. Hanya yang punya kode atau link ini yang bisa masuk.' : 'Ruang ini tampil di daftar, jadi siapa saja bisa masuk. Ajak temanmu lewat link ini.'; $('rloc').hidden = !this.host;
     const L = [{ id: this.id, name: `${$('nick').value.trim() || 'Tamu'} (kamu)` }, ...this.others.values()]; $('plist').replaceChildren(...L.map(o => { const li = document.createElement('li'), i = document.createElement('i'); i.style.background = this.css(o.id); li.append(i, o.name + (o.id === this.hostId ? ', tuan rumah' : '')); return li; }));
     $('rlocs').innerHTML = Object.entries(PLACES).map(([k, q]) => `<button data-k="${k}" aria-pressed="${k === st.loc}">${q.name}</button>`).join('');
   },

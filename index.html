@@ -42,6 +42,8 @@ input[type=text]{width:100%;min-height:48px;border-radius:12px;border:2px solid 
 input::placeholder{color:rgba(255,248,236,.55)}#code{text-transform:uppercase;font-weight:700}#code::placeholder{text-transform:none;font-weight:500}#mk,#copy{width:100%;margin-top:14px}
 .sheet .row.join{margin-top:0;flex-wrap:nowrap}.sheet .row.join>*{flex:1 1 0}#nerr{color:#ffb4a6;min-height:1.4em}#rlink{margin-top:8px;font-size:16px}
 #plist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:4px 12px}#plist li{display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap}#plist i{width:12px;height:12px;border-radius:50%;flex:none}
+#rooms{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:228px;overflow:auto;touch-action:pan-y}#rooms li{display:flex;align-items:center;gap:10px;background:rgba(255,248,236,.08);border-radius:12px;padding:8px 8px 8px 12px;min-height:44px}#rooms div{flex:1;min-width:0}#rooms b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rooms span{font-size:14px;opacity:.85}#rooms button{min-height:44px;padding:0 16px;border-radius:10px;background:var(--ink);color:var(--night);font-weight:700}#rooms button:disabled{opacity:.45}
+.sheet label.chk{display:flex;align-items:center;gap:10px;min-height:44px;margin:4px 0 0;font-weight:500;font-size:15px}.chk input{width:22px;height:22px;margin:0;accent-color:var(--red);flex:none}
 #pill{display:block;margin-top:8px;background:var(--ink);color:var(--night);border-radius:10px;padding:0 12px;min-height:44px;font-size:14px;font-weight:700}
 #toast{position:absolute;left:0;right:0;top:calc(76px + var(--st));text-align:center;font-weight:700;text-shadow:0 1px 6px #000,0 0 2px #000;opacity:0;transition:opacity .3s}#toast.on{opacity:1}
 #menu .row .cta{padding:0 8px;font-size:17px;white-space:nowrap}
@@ -159,6 +161,8 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}
   <p>Sampai 18 orang dalam satu ruang. Jam WIB, formasi tengah malam, dan kembang apinya sama untuk semua.</p>
   <label for="nick">Namamu</label><input type="text" id="nick" maxlength="14" autocomplete="nickname" placeholder="Tamu">
   <button class="cta" id="mk">Buat ruang di <span id="mkloc"></span></button>
+  <label class="chk"><input type="checkbox" id="priv"> Ruang privat, jangan tampilkan di daftar</label>
+  <div class="lb">Ruang yang sedang buka</div><ul id="rooms"><li><span>Mencari ruang…</span></li></ul>
   <label for="code">Punya kode dari teman?</label>
   <div class="row join"><input type="text" id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Kode"><button class="alt" id="jn">Gabung</button></div>
   <p id="nerr" role="alert"></p>
