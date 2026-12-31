@@ -18,9 +18,10 @@ const NET = {
     this.ws = ws; const wait = setTimeout(() => { if (!this.on) ws.close(); }, 12000);
     ws.onmessage = e => { if (ws !== this.ws) return; let m; try { m = JSON.parse(e.data); } catch (_) { return; } clearTimeout(wait); this.got(m); };
     ws.onclose = e => {
-      clearTimeout(wait); if (ws !== this.ws) return; this.ws = null; const why = { 4003: 'Ruang ini sudah penuh.', 4004: 'Ruang dengan kode itu tidak ada. Cek lagi kodenya.' }[e.code];
+      clearTimeout(wait); if (ws !== this.ws) return; this.ws = null; const why = { 4003: 'Ruang ini sudah penuh.', 4004: 'Ruang dengan kode itu tidak ada. Cek lagi kodenya.', 4010: 'Kuota main bareng hari ini sudah habis. Buka lagi pukul 07.00 WIB. Main sendiri tetap bisa.', 4011: 'Semua ruang sedang terpakai. Coba beberapa menit lagi, atau main sendiri dulu.' }[e.code];
       if (e.code === 4009 && make) return this.join(this.newCode(), true); // kode kebetulan sudah dipakai
       if (this.on && !why && this.tries < 5) { this.wipe(); this.toast('Sambungan terputus, mencoba lagi…'); clearTimeout(this.rt); this.rt = setTimeout(() => this.join(this.code, false), 800 * 2 ** this.tries++); return; }
+      if (this.on && e.code === 4010) { this.leave(); $('room').hidden = true; this.toast('Kuota main bareng habis. Kamu lanjut main sendiri.'); return; }
       if (this.on) { this.leave(); play(false); this.sheet(); } this.err(why || 'Server ruang tidak bisa dihubungi. Cek koneksimu, lalu coba lagi.');
     };
   },

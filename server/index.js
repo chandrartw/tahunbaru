@@ -21,11 +21,29 @@ export default {
   },
 };
 
+// Satu penjaga untuk semua ruang: membatasi ruang aktif dan pemakaian per hari supaya kuota gratis tidak terlewati
+const TTL = 10 * 60e3, REPORT = 20e3, today = () => new Date().toISOString().slice(0, 10); // kuota Cloudflare kembali penuh pukul 00.00 UTC
+export class Gate extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); ctx.blockConcurrencyWhile(async () => { this.d = await ctx.storage.get('d') || { day: today(), m: 0, s: 0, rooms: {} }; }); }
+  // m = pesan masuk, s = detik aktif sejak laporan terakhir. Mengembalikan '' bila boleh lanjut
+  async lapor(code, m, s, aksi) {
+    const d = this.d, n = Date.now(), v = (k, x) => { const q = parseInt(this.env[k], 10); return q >= 0 ? q : x; }; if (d.day !== today()) { d.day = today(); d.m = d.s = 0; }
+    d.m += m; d.s += s; for (const c in d.rooms) if (n - d.rooms[c] > TTL) delete d.rooms[c];
+    let no = ''; if (aksi === 'tutup') delete d.rooms[code];
+    else if (d.m >= v('PESAN_HARIAN', 1.6e6) || d.s >= v('DETIK_HARIAN', 75e3)) { no = 'habis'; delete d.rooms[code]; }
+    else if (aksi === 'buka' && !d.rooms[code] && Object.keys(d.rooms).length >= v('MAX_RUANG', 10)) no = 'penuh'; else d.rooms[code] = n;
+    await this.ctx.storage.put('d', d); return no;
+  }
+}
+
 export class Room extends DurableObject {
   constructor(ctx, env) {
-    super(ctx, env); this.rate = new Map(); this.saved = 0;
+    super(ctx, env); this.rate = new Map(); this.saved = 0; this.told = 0; this.seen = 0;
+    // Bangun dari tidur: hitungan yang belum dilaporkan hilang, jadi diganti taksiran tertinggi
+    const k = ctx.getWebSockets().length; this.use = { m: k * 150, s: k ? 20 : 0 };
     ctx.blockConcurrencyWhile(async () => { this.room = await ctx.storage.get('room') || null; });
   }
+  async report(aksi) { const u = this.use; this.use = { m: 0, s: 0 }; this.told = Date.now(); try { return await this.env.GATE.get(this.env.GATE.idFromName('gate')).lapor(this.room.code, u.m, Math.ceil(u.s), aksi); } catch { return 'habis'; } }
   live(except) { // pemain yang masih tersambung, urut waktu masuk; yang pertama jadi tuan rumah
     return this.ctx.getWebSockets().filter(w => w !== except && w.readyState === 1 && w.deserializeAttachment()).map(ws => ({ ws, a: ws.deserializeAttachment() })).sort((x, y) => x.a.join - y.a.join || x.a.id - y.a.id);
   }
@@ -38,11 +56,13 @@ export class Room extends DurableObject {
   save() { this.saved = Date.now(); return this.ctx.storage.put('room', this.room); }
 
   async fetch(req) {
-    const q = new URL(req.url).searchParams, [client, ws] = Object.values(new WebSocketPair()), L = this.live();
+    const url = new URL(req.url), q = url.searchParams, [client, ws] = Object.values(new WebSocketPair()); let L = this.live();
     const refuse = (code, why) => { ws.accept(); ws.close(code, why); return new Response(null, { status: 101, webSocket: client }); };
     if (L.length >= MAX) return refuse(4003, 'penuh');
-    if (!this.room) { if (q.get('baru') !== '1') return refuse(4004, 'tidak ada'); this.room = { loc: LOCS.includes(q.get('loc')) ? q.get('loc') : 'monas' }; this.fresh(); }
+    let fresh = false; if (!this.room) { if (q.get('baru') !== '1') return refuse(4004, 'tidak ada'); this.room = { loc: LOCS.includes(q.get('loc')) ? q.get('loc') : 'monas' }; fresh = true; this.fresh(); }
     else if (q.get('baru') === '1') return refuse(4009, 'kode terpakai');
+    this.room.code = url.pathname.slice(-5);
+    if (!L.length) { const no = await this.report('buka'); if (no) { if (fresh) this.room = null; return no === 'habis' ? refuse(4010, 'kuota habis') : refuse(4011, 'semua ruang terpakai'); } L = this.live(); }
     const used = new Set(L.map(p => p.a.id)); let id = 0; while (used.has(id)) id++;
     this.ctx.acceptWebSocket(ws); const a = { id, name: cleanName(q.get('nama')), join: Date.now() }; a.adm = a.name.toLowerCase() === ADMIN; ws.serializeAttachment(a);
     await this.ctx.storage.deleteAlarm(); await this.save();
@@ -52,7 +72,9 @@ export class Room extends DurableObject {
   }
 
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== 'string' || raw.length > 400 || !this.room) return;
+    if (!this.room) return; const t = Date.now(); this.use.m++; this.use.s += Math.min(10, (t - (this.seen || t)) / 1000); this.seen = t;
+    if (t - this.told > REPORT) { this.told = t; this.ctx.waitUntil(this.report('lanjut').then(no => { if (no) for (const { ws: w } of this.live()) try { w.close(4010, 'kuota habis'); } catch { } })); }
+    if (typeof raw !== 'string' || raw.length > 400) return;
     const a = ws.deserializeAttachment(), n = Date.now(); if (!a) return;
     const r = this.rate.get(ws) || { t: n, c: 0, f: 0 }; if (n - r.t > 1000) { r.t = n; r.c = 0; } r.c++; this.rate.set(ws, r); if (r.c > 120) return ws.close(4008, 'terlalu cepat'); if (r.c > 40) return;
     let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
@@ -73,7 +95,7 @@ export class Room extends DurableObject {
   }
   async gone(ws) {
     const a = ws.deserializeAttachment(); this.rate.delete(ws); if (!a) return; ws.serializeAttachment(null);
-    if (this.live(ws).length) { this.send({ t: 'keluar', id: a.id }, ws); this.send(this.state(ws), ws); } else await this.ctx.storage.setAlarm(Date.now() + EXPIRE);
+    if (this.live(ws).length) { this.send({ t: 'keluar', id: a.id }, ws); this.send(this.state(ws), ws); } else { if (this.room) await this.report('tutup'); await this.ctx.storage.setAlarm(Date.now() + EXPIRE); }
   }
   async webSocketClose(ws, code) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { } await this.gone(ws); }
   async webSocketError(ws) { await this.gone(ws); }

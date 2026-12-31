@@ -8,6 +8,11 @@ directory = "./"
 
 [vars]
 ALLOWED_ORIGINS = "https://chandrartw.github.io"
+# Pembatas main bareng, dijaga di bawah kuota harian paket gratis Cloudflare.
+# Kalau habis, main bareng berhenti sampai 07.00 WIB. Main sendiri tidak terpengaruh.
+MAX_RUANG = "10"          # ruang yang boleh aktif bersamaan
+PESAN_HARIAN = "1600000"  # kuota gratis 2.000.000 pesan masuk (100.000 permintaan x 20)
+DETIK_HARIAN = "75000"    # kuota gratis 104.000 detik ruang aktif (13.000 GB-s : 0,125 GB)
 
 [[durable_objects.bindings]]
 name = "ROOM"
@@ -16,3 +21,11 @@ class_name = "Room"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gate"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Gate"]
